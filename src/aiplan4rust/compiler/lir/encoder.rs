@@ -37,8 +37,7 @@
 //! ```
 
 use crate::aiplan4rust::compiler::linking::LinkedSemanticContext;
-use crate::aiplan4rust::compiler::lir::encoding::encoding::encode_domain as new_encode_domain;
-use crate::aiplan4rust::compiler::lir::encoding::encoding::encode_problem as new_encode_problem;
+use crate::aiplan4rust::compiler::lir::encoding::encoding::{encode_domain, encode_problem};
 use crate::aiplan4rust::compiler::lir::encoding::EncodingRegistry as NewEncodingRegistry;
 use crate::aiplan4rust::compiler::lir::expr::{ExprBuilder, ExprStore};
 use crate::aiplan4rust::compiler::lir::problem::LiftedProblem;
@@ -212,7 +211,7 @@ fn encode_lifted_problem(mut context: LinkedSemanticContext) -> Result<LiftedPro
 
     // Encode domain definitions (actions, predicates, types, etc.)
     // The builder is used to store all generated expressions
-    new_encode_domain(
+    encode_domain(
         &domain_syntax_tree,
         &mut registry,
         &mut problem,
@@ -228,7 +227,7 @@ fn encode_lifted_problem(mut context: LinkedSemanticContext) -> Result<LiftedPro
     registry.set_symbol_table(problem_symbol_table);
 
     // Continue encoding using the same expression builder and store
-    new_encode_problem(
+    encode_problem(
         &problem_syntax_tree,
         &mut registry,
         &mut problem,

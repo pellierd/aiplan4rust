@@ -217,11 +217,16 @@ pub fn encode(
                             };
                         builder.variable(registry.try_resolve_variable(effective_id)?)
                     }
-                    AstKind::Object => {
+                    /*AstKind::Object => {
                         let decl = registry.symbol_table().resolve_usage(ast_id)?;
                         builder.object(
                             registry.try_resolve_object(decl.alias().unwrap_or(decl.source()))?,
                         )
+                    }*/
+                    AstKind::Object => {
+                        let decl = registry.symbol_table().resolve_usage(ast_id)?;
+                        let symbol_id = decl.symbol().id(); // Ou la méthode pour récupérer le SymbolId depuis Declaration
+                        builder.object(registry.try_resolve_object_symbol_by_name(symbol_id)?)
                     }
 
                     // 4. Numériques & Opérateurs

@@ -144,23 +144,31 @@ pub fn run_fast_downward_and_get_content(
         .output()
         .map_err(|e| format!("Impossible de lancer le processus Fast Downward : {}", e))?;
 
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    // Si le code de sortie n'est pas un succès, on renvoie tout le contenu de stdout et stderr
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(format!(
-            "Fast Downward a échoué avec le code de sortie : {}\nStderr: {}",
-            output.status, stderr
+            "Fast Downward a échoué avec le code de sortie : {}\n\n=== STDOUT ===\n{}\n\n=== STDERR ===\n{}",
+            output.status, stdout, stderr
         ));
     }
 
-    // 5. Renommer "output.sas" avec le nom personnalisé du domaine et du problème
+    // 5. Vérifier que output.sas a bien été créé
     let default_sas = temp_dir.path().join("output.sas");
+    if !default_sas.exists() {
+        return Err(format!(
+            "Fast Downward a retourné un succès mais n'a pas généré 'output.sas'.\n\n=== STDOUT ===\n{}\n\n=== STDERR ===\n{}",
+            stdout, stderr
+        ));
+    }
+
     let custom_sas_name = format!("{}_{}.sas", domain_name, problem_name);
     let custom_sas_path = temp_dir.path().join(custom_sas_name);
 
-    if default_sas.exists() {
-        std::fs::rename(&default_sas, &custom_sas_path)
-            .map_err(|e| format!("Impossible de renommer le fichier SAS : {}", e))?;
-    }
+    std::fs::rename(&default_sas, &custom_sas_path)
+        .map_err(|e| format!("Impossible de renommer le fichier SAS : {}", e))?;
 
     // 6. Lire le contenu du fichier personnalisé
     let sas_content = std::fs::read_to_string(&custom_sas_path).map_err(|e| {
