@@ -70,7 +70,7 @@ pub fn encode(
 ///
 /// * `Ok(())` - If all identifiers were successfully discovered and registered.
 /// * `Err(LirError)` - If the AST structure is unexpected or nodes are inaccessible.
-fn collect_type_ids(
+pub fn collect_type_ids(
     subtree: &SyntaxSubtree<AstNode>,
     registry: &mut EncodingRegistry,
     ir: &mut LiftedProblem,
@@ -80,19 +80,23 @@ fn collect_type_ids(
 
     for typed_symbol_id in list_node.children() {
         let typed_symbol_node = tree.try_node(*typed_symbol_id)?;
-        let symbol_id = typed_symbol_node.try_child(0)?;
-        let symbol_node = tree.try_node(symbol_id)?;
+        let symbol_node_id = typed_symbol_node.try_child(0)?;
+        let symbol_node = tree.try_node(symbol_node_id)?;
         let symbol = symbol_node.try_ident()?;
-        registry.register_type_symbol(symbol, symbol_id);
+
+        // Enregistrement uniquement par son identifiant textuel (SymbolId)
+        registry.register_type_symbol(symbol);
         ir.add_type_symbol(symbol);
 
         if typed_symbol_node.children().len() > 1 {
-            let type_id = typed_symbol_node.try_child(1)?;
-            let type_node = tree.try_node(type_id)?;
+            let type_node_id = typed_symbol_node.try_child(1)?;
+            let type_node = tree.try_node(type_node_id)?;
             for &primitive_type_id in type_node.children() {
                 let primitive_type_node = tree.try_node(primitive_type_id)?;
                 let primitive_type_symbol = primitive_type_node.try_ident()?;
-                registry.register_type_symbol(primitive_type_symbol, primitive_type_id);
+
+                // Idem pour les sous-types / types parents
+                registry.register_type_symbol(primitive_type_symbol);
                 ir.add_type_symbol(primitive_type_symbol);
             }
         }

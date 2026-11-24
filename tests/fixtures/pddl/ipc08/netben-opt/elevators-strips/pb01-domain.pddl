@@ -1,6 +1,6 @@
 (define (domain elevators-netbenefit)
   (:requirements :typing :action-costs :goal-utilities)
-  (:types 	elevator - object 
+  (:types 	elevator - object
 			slow-elevator fast-elevator - elevator
    			passenger - object
           	count - object
@@ -53,4 +53,3 @@
   :effect (and (passenger-at ?p ?f) (not (boarded ?p ?lift)) (not (passengers ?lift ?n1)) (passengers ?lift ?n2) ))
   
 )
-

@@ -35,6 +35,9 @@ pub enum EncodingError {
     #[error("Failed to bind {symbol}")]
     SymbolBindingFailed { symbol: NodeId },
 
+    #[error("Failed to bind {symbol}")]
+    SymbolBindingFailedByName { symbol: SymbolId },
+
     #[error("Failed to bind typing: {ty:?}")] // Changed {types:?} to {ty:?}
     TypeBindingFailed { ty: Type<SymbolId> },
 
@@ -105,6 +108,10 @@ impl EncodingError {
     #[track_caller]
     pub fn symbol_binding_failed(symbol: NodeId) -> Self {
         Self::SymbolBindingFailed { symbol }.trace()
+    }
+
+    pub fn symbol_binding_failed_by_name(symbol: SymbolId) -> Self {
+        Self::SymbolBindingFailedByName { symbol }.trace() // Ou un autre variant d'erreur si besoin
     }
 
     #[track_caller]

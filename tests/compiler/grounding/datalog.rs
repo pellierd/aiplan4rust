@@ -48,12 +48,11 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
                     let acts_set: HashSet<String> = acts_vec
                         .into_iter()
                         .map(|s| {
-                            // Nettoyage de la chaîne de l'action FD (ex: "release fastener" ou "release fastener wheel")
+                            // Nettoyage de la chaîne de l'action FD
                             let parts: Vec<&str> = s.split_whitespace().collect();
                             if parts.is_empty() {
                                 s.to_lowercase()
                             } else {
-                                // Le nom de l'action est le premier élément, suivi de tous les arguments
                                 let action_name = parts[0].to_lowercase();
                                 let args: Vec<String> =
                                     parts[1..].iter().map(|arg| arg.to_lowercase()).collect();
@@ -89,10 +88,8 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
             Some(l) => {
                 println!("########### LINKING ##############\n{}", l);
 
-                // On utilise une référence &LinkedSemanticContext au lieu de la copier
                 let linked_context: &LinkedSemanticContext = l.linked_semantic_context().unwrap();
 
-                // Affichage direct sous forme de syntaxe PDDL
                 if let Ok(root) = linked_context.problem_syntax_tree().try_root() {
                     let syntax_str = root.to_syntax_string(
                         linked_context.problem_syntax_tree(),
@@ -143,7 +140,6 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
             lifted_problem.object_defs().as_slice(),
         ) {
             Ok(r) => {
-                // Affichage formaté du registre (grâce à l'implémentation de fmt::Display)
                 println!("{}", r);
                 r
             }
@@ -206,17 +202,13 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
 
         datalog.run();
 
-        // 1. On récupère les données nécessaires
         let reachable_tuples: Vec<_> = datalog.get_reachable_fluents().iter().cloned().collect();
         let raw_actions: Vec<_> = datalog.get_reachable_actions().iter().cloned().collect();
 
-        // 2. ON LIBÈRE 'datalog' pour rendre son emprunt sur 'lifted_problem'
         drop(datalog);
 
-        // Contexte de rendu pour formater les expressions PDDL
         let ctx = LirRenderContext::with_store(&lifted_problem, lifted_problem.store());
 
-        // 3. Construction des sets normalisés pour les fluents ET les actions
         let mut actual_fluent_set = HashSet::new();
         for tuple in reachable_tuples {
             let rendered_fact = render(&tuple, &lifted_problem);
@@ -237,7 +229,6 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
         let actual_a = actual_action_set.len();
         let exp_f = exp_fluent_set.len();
 
-        // 4. Affichage et analyse par inclusion
         println!("\x1b[1;32m[INFO / ORACLE]\x1b[0m");
         println!(
             "    -> FD Oracle  : {} Domaines/Fluents, {} Actions",
@@ -249,7 +240,6 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
             actual_f, actual_a
         );
 
-        // --- AFFICHAGE DES FORMATS (DEBUG COMPARATIF) ---
         if fd_available {
             println!("    \x1b[1;35m[DEBUG FORMAT] Tous les fluents FD :\x1b[0m");
             for f in exp_fluent_set.iter() {
@@ -271,7 +261,6 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
                 println!("      - \"{}\"", a);
             }
 
-            // --- AFFICHAGE DE LA DIFFÉRENCE DATALOG vs FD (Fluents) ---
             let only_in_datalog: HashSet<_> =
                 actual_fluent_set.difference(&exp_fluent_set).collect();
 
@@ -294,7 +283,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
                 );
             }
 
-            // 2. Inclusion des actions (Vérification rigoureuse ensembliste)
+            // 2. Inclusion des actions
             let missing_actions: HashSet<_> =
                 exp_actions_set.difference(&actual_action_set).collect();
 
@@ -309,7 +298,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
                 problem_ok = false;
             }
 
-            // 3. Actions générées par Datalog mais absentes de FD (actions excédentaires / exhaustivité)
+            // 3. Actions excédentaires
             let extra_actions: HashSet<_> =
                 actual_action_set.difference(&exp_actions_set).collect();
 
@@ -320,13 +309,16 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
             for act in extra_actions {
                 println!("      + Action en plus (Datalog) : \"{}\"", act);
             }
-        }
 
-        if !problem_ok {
-            success = false;
-            println!("    \x1b[1;31m[FAILED]\x1b[0m\n");
+            if !problem_ok {
+                success = false;
+                println!("    \x1b[1;31m[FAILED]\x1b[0m\n");
+            } else {
+                println!("    \x1b[1;32m[PASSED]\x1b[0m\n");
+            }
         } else {
-            println!("    \x1b[1;32m[PASSED]\x1b[0m\n");
+            // Si FD n'est pas disponible (échec de parsing/exécution), on marque comme ignoré (SKIPPED)
+            println!("    \x1b[1;33m[SKIPPED] Oracle Fast Downward indisponible (comparaison ignorée)\x1b[0m\n");
         }
     }
 
@@ -496,6 +488,103 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
 //#[test_case("tests/fixtures/pddl/ipc04/umts/temporal/strips-fluents-temporal"; "ipc04_pddl_temporal_strips_fluents_umts")]
 //#[test_case("tests/fixtures/pddl/ipc04/umts/temporal-timewindows/strips-fluents-temporal-timedli"; "ipc04_pddl_temporal_timewindows_strips_fluents_timedliterals_umts")]
 //#[test_case("tests/fixtures/pddl/ipc04/umts/temporal-timewindows-compiled/strips-fluents-temporal"; "ipc04_pddl_temporal_timewindows_compiled_strips_fluents_umts")]
+// IPC 2006
+//#[test_case("tests/fixtures/pddl/ipc06/openstacks/metric-time/adl"; "ipc06_pddl_openstacks_metric_time_adl")]
+//#[test_case("tests/fixtures/pddl/ipc06/openstacks/metric-time/strips"; "ipc06_pddl_openstacks_metric_time_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/openstacks/propositional/adl"; "ipc06_pddl_openstacks_propositional_adl")]
+#[test_case("tests/fixtures/pddl/ipc06/openstacks/propositional/strips"; "ipc06_pddl_openstacks_propositional_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/openstacks/qualitative-preferences"; "ipc06_pddl_openstacks_qualitative_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/openstacks/simple-preferences"; "ipc06_pddl_openstacks_simple_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/openstacks/time/adl"; "ipc06_pddl_openstacks_time_adl")]
+//#[test_case("tests/fixtures/pddl/ipc06/openstacks/time/strips"; "ipc06_pddl_openstacks_time_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/pathways/complex-preferences"; "ipc06_pddl_pathways_complex_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/pathways/metric-time"; "ipc06_pddl_pathways_metric_time")]
+//#[test_case("tests/fixtures/pddl/ipc06/pathways/propositional/adl"; "ipc06_pddl_pathways_propositional_adl")]
+#[test_case("tests/fixtures/pddl/ipc06/pathways/propositional/strips"; "ipc06_pddl_pathways_propositional_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/pathways/simple-preferences"; "ipc06_pddl_pathways_simple_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/pipesworld/complex-preferences"; "ipc06_pddl_pipesworld_complex_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/pipesworld/metric-time"; "ipc06_pddl_pipesworld_metric_time")]
+//#[test_case("tests/fixtures/pddl/ipc06/pipesworld/metric-time-constraints"; "ipc06_pddl_pipesworld_metric_time_constraints")]
+//#[test_case("tests/fixtures/pddl/ipc06/pipesworld/propositional/adl"; "ipc06_pddl_pipesworld_propositional_adl")]
+#[test_case("tests/fixtures/pddl/ipc06/pipesworld/propositional/strips"; "ipc06_pddl_pipesworld_propositional_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/rovers/propositional/adl"; "ipc06_pddl_rovers_propositional_adl")]
+#[test_case("tests/fixtures/pddl/ipc06/rovers/propositional/strips"; "ipc06_pddl_rovers_propositional_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/rovers/metric-simple-preferences"; "ipc06_pddl_rovers_metric_simple_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/rovers/metric-time"; "ipc06_pddl_rovers_metric_time")]
+//#[test_case("tests/fixtures/pddl/ipc06/rovers/qualitative-preferences"; "ipc06_pddl_rovers_qualitative_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/storage/complex-preferences"; "ipc06_pddl_storage_complex_preferences")]
+#[test_case("tests/fixtures/pddl/ipc06/storage/propositional"; "ipc06_pddl_storage_propositional")]
+//#[test_case("tests/fixtures/pddl/ipc06/storage/qualitative-preferences"; "ipc06_pddl_storage_qualitative_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/storage/simple-preferences/grounded"; "ipc06_pddl_storage_simple_preferences_grounded")]
+//#[test_case("tests/fixtures/pddl/ipc06/storage/simple-preferences/ungrounded"; "ipc06_pddl_storage_simple_preferences_ungrounded")]
+//#[test_case("tests/fixtures/pddl/ipc06/storage/time"; "ipc06_pddl_storage_time")]
+//#[test_case("tests/fixtures/pddl/ipc06/storage/time-constraints"; "ipc06_pddl_storage_time_constraints")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/complex-preferences"; "ipc06_pddl_TPP_complex_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/metric"; "ipc06_pddl_TPP_metric")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/metric-time"; "ipc06_pddl_TPP_metric_time")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/metric-time-constraints"; "ipc06_pddl_TPP_metric_time_constraints")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/propositional/adl"; "ipc06_pddl_TPP_propositional_adl")]
+#[test_case("tests/fixtures/pddl/ipc06/TPP/propositional/strips"; "ipc06_pddl_TPP_propositional_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/qualitative-preferences"; "ipc06_pddl_TPP_qualitative_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/simple-preferences/grounded"; "ipc06_pddl_TPP_simple_preferences_grounded")]
+//#[test_case("tests/fixtures/pddl/ipc06/TPP/simple-preferences/ungrounded"; "ipc06_pddl_TPP_simple_preferences_ungrounded")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/complex-preferences"; "ipc06_pddl_trucks_complex_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/propositional/adl"; "ipc06_pddl_trucks_propositional_adl")]
+#[test_case("tests/fixtures/pddl/ipc06/trucks/propositional/strips"; "ipc06_pddl_trucks_propositional_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/qualitative-preferences"; "ipc06_pddl_trucks_qualitative_preferences")]
+#[test_case("tests/fixtures/pddl/ipc06/trucks/simple"; "ipc06_pddl_trucks_simple")]
+#[test_case("tests/fixtures/pddl/ipc06/trucks/simple-grounded"; "ipc06_pddl_trucks_simple_grounded")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/simple-grounded-preferences"; "ipc06_pddl_trucks_simple_grounded_preferences")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/time/adl"; "ipc06_pddl_trucks_time_adl")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/time/strips"; "ipc06_pddl_trucks_time_strips")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/time-constraints/constraints"; "ipc06_pddl_trucks_time_constraints")]
+//#[test_case("tests/fixtures/pddl/ipc06/trucks/time-constraints/timed-initial-literals"; "ipc06_pddl_trucks_time_constraints_timed_initial_literals")]*/
+// IPC 2008
+// ===================== NETBEN-OPT =====================
+//#[test_case("tests/fixtures/pddl/ipc08/netben-opt/crewplanning-numeric"; "ipc08_pddl_netben_opt_crewplanning_numeric")]
+//#[test_case("tests/fixtures/pddl/ipc08/netben-opt/elevators-numeric"; "ipc08_pddl_netben_opt_elevators_numeric")]
+//#[test_case("tests/fixtures/pddl/ipc08/netben-opt/elevators-strips"; "ipc08_pddl_netben_opt_elevators_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/netben-opt/openstacks-adl"; "ipc08_pddl_netben_opt_openstacks_adl")]
+//#[test_case("tests/fixtures/pddl/ipc08/netben-opt/openstacks-numericadl"; "ipc08_pddl_netben_opt_openstacks_numericadl")]
+//*#[test_case("tests/fixtures/pddl/ipc08/netben-opt/openstacks-stripsneg"; "ipc08_pddl_netben_opt_openstacks_stripsneg")]
+//*#[test_case("tests/fixtures/pddl/ipc08/netben-opt/pegsol-strips"; "ipc08_pddl_netben_opt_pegsol_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/netben-opt/transport-numeric"; "ipc08_pddl_netben_opt_transport_numeric")]
+//#[test_case("tests/fixtures/pddl/ipc08/netben-opt/woodworking-numeric"; "ipc08_pddl_netben_opt_woodworking_numeric")]
+// ===================== SEQ-OPT =====================
+//#[test_case("tests/fixtures/pddl/ipc08/seq-opt/elevators-strips"; "ipc08_pddl_seq_opt_elevators_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/seq-opt/openstacks-adl"; "ipc08_pddl_seq_opt_openstacks_adl")]
+#[test_case("tests/fixtures/pddl/ipc08/seq-opt/openstacks-strips"; "ipc08_pddl_seq_opt_openstacks_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-opt/parcprinter-strips"; "ipc08_pddl_seq_opt_parcprinter_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-opt/pegsol-strips"; "ipc08_pddl_seq_opt_pegsol_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/seq-opt/scanalyzer-strips"; "ipc08_pddl_seq_opt_scanalyzer_strips")] // Too difficult
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-opt/sokoban-strips"; "ipc08_pddl_seq_opt_sokoban_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-opt/transport-strips"; "ipc08_pddl_seq_opt_transport_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-opt/woodworking-strips"; "ipc08_pddl_seq_opt_woodworking_strips")]
+// ===================== SEQ-SAT =====================
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/cybersec-strips"; "ipc08_pddl_seq_sat_cybersec_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/elevators-strips"; "ipc08_pddl_seq_sat_elevators_strips")]
+////#[test_case("tests/fixtures/pddl/ipc08/seq-sat/openstacks-adl"; "ipc08_pddl_seq_sat_openstacks_adl")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/openstacks-strips"; "ipc08_pddl_seq_sat_openstacks_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/parcprinter-strips"; "ipc08_pddl_seq_sat_parcprinter_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/pegsol-strips"; "ipc08_pddl_seq_sat_pegsol_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/seq-sat/scanalyzer-strips"; "ipc08_pddl_seq_sat_scanalyzer_strips")] // Too difficult
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/sokoban-strips"; "ipc08_pddl_seq_sat_sokoban_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/transport-strips"; "ipc08_pddl_seq_sat_transport_strips")]
+//*#[test_case("tests/fixtures/pddl/ipc08/seq-sat/woodworking-strips"; "ipc08_pddl_seq_sat_woodworking_strips")]
+// ===================== TEMPO-SAT =====================
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/crewplanning-strips"; "ipc08_pddl_tempo_sat_crewplanning_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/elevators-numeric"; "ipc08_pddl_tempo_sat_elevators_numeric")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/elevators-strips"; "ipc08_pddl_tempo_sat_elevators_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/modeltrain-numeric"; "ipc08_pddl_tempo_sat_modeltrain_numeric")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/openstacks-adl"; "ipc08_pddl_tempo_sat_openstacks_adl")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/openstacks-numeric"; "ipc08_pddl_tempo_sat_openstacks_numeric")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/openstacks-numericadl"; "ipc08_pddl_tempo_sat_openstacks_numericadl")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/openstacks-strips"; "ipc08_pddl_tempo_sat_openstacks_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/parcprinter-strips"; "ipc08_pddl_tempo_sat_parcprinter_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/pegsol-strips"; "ipc08_pddl_tempo_sat_pegsol_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/sokoban-strips"; "ipc08_pddl_tempo_sat_sokoban_strips")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/transport-numeric"; "ipc08_pddl_tempo_sat_transport_numeric")]
+//#[test_case("tests/fixtures/pddl/ipc08/tempo-sat/woodworking-numeric"; "ipc08_pddl_tempo_sat_woodworking_numeric")]
 pub fn test_pddl_datalog(domain_path: &str) {
     let _ = env_logger::builder().is_test(true).try_init();
     let path = Path::new(domain_path);

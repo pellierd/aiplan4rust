@@ -91,7 +91,7 @@ pub enum LirError {
     MissingType { ty: Type<TypeId> },
 
     #[error("Failed to bind {symbol}")]
-    SymbolBindingFailed { symbol: NodeId },
+    SymbolBindingFailed { symbol: SymbolId },
 
     #[error("Failed to bind typing: {ty:?}")] // Changed {types:?} to {ty:?}
     TypeBindingFailed { ty: Type<SymbolId> },
@@ -182,7 +182,7 @@ impl LirError {
     /// - `kind`: The kind of symbol (from your semantic analysis).
     /// - `node_id`: The ID of the AST node.
     #[track_caller]
-    pub fn symbol_binding_failed(symbol: NodeId) -> Self {
+    pub fn symbol_binding_failed(symbol: SymbolId) -> Self {
         Self::SymbolBindingFailed { symbol }.trace()
     }
 

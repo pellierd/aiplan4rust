@@ -223,12 +223,18 @@ pub fn encode(
                             registry.try_resolve_object(decl.alias().unwrap_or(decl.source()))?,
                         )
                     }*/
-                    AstKind::Object => {
+                    /*AstKind::Object => {
                         let decl = registry.symbol_table().resolve_usage(ast_id)?;
                         let symbol_id = decl.symbol().id(); // Ou la méthode pour récupérer le SymbolId depuis Declaration
                         builder.object(registry.try_resolve_object_symbol_by_name(symbol_id)?)
-                    }
+                    }*/
+                    AstKind::Object => {
+                        // On extrait directement le SymbolId depuis le nœud d'utilisation courant
+                        let symbol_id = ast_node.try_ident()?;
 
+                        // Résolution directe par son nom stable dans le registre
+                        builder.object(registry.try_resolve_object_symbol_by_name(symbol_id)?)
+                    }
                     // 4. Numériques & Opérateurs
                     AstKind::Number => builder.number(ast_node.try_number()?),
                     AstKind::Comparison => builder.comparison(

@@ -29,7 +29,7 @@ pub struct EncodingRegistry {
 
     /// **Type Mapping**: Links a semantic `Type` structure (primitive or union)
     /// to its unique index in the LIR.
-    type_node_to_id: HashMap<NodeId, TypeId>,
+    //type_node_to_id: HashMap<NodeId, TypeId>,
     type_symbol_to_id: HashMap<SymbolId, TypeId>,
 
     predicate_to_id: HashMap<NodeId, PredicateSymbolId>,
@@ -46,7 +46,7 @@ pub struct EncodingRegistry {
 
     /// **Object Mapping**: Links a logical `Symbol` (either a global Constant
     /// from the domain or an Object from the problem) to its unique index.
-    object_to_id: HashMap<NodeId, ObjectId>,
+    //object_to_id: HashMap<NodeId, ObjectId>,
     object_symbol_to_id: HashMap<SymbolId, ObjectId>,
 
     task_symbol_to_id: HashMap<NodeId, TaskSymbolId>,
@@ -101,9 +101,9 @@ impl EncodingRegistry {
     pub fn new(symbol_table: SymbolTable) -> Self {
         Self {
             symbol_table,
-            type_node_to_id: HashMap::new(),
+            //type_node_to_id: HashMap::new(),
             type_symbol_to_id: HashMap::new(),
-            object_to_id: HashMap::new(),
+            //object_to_id: HashMap::new(),
             object_symbol_to_id: HashMap::new(),
             atom_skeleton_to_id: HashMap::new(),
             predicate_to_id: HashMap::new(),
@@ -153,10 +153,10 @@ impl EncodingRegistry {
         }
     }
 
-    #[allow(dead_code)]
+    /*#[allow(dead_code)]
     pub fn types_count(&self) -> usize {
         self.type_node_to_id.len()
-    }
+    }*/
 
     #[allow(dead_code)]
     pub fn type_symbols_count(&self) -> usize {
@@ -167,17 +167,17 @@ impl EncodingRegistry {
         &self.symbol_table
     }
 
-    /// Récupère l'ID d'un typing PRIMITIF uniquement (par son symbole).
+    /*/// Récupère l'ID d'un typing PRIMITIF uniquement (par son symbole).
     pub fn resolve_type_symbol(&self, symbol: NodeId) -> Option<TypeId> {
         self.type_node_to_id.get(&symbol).copied()
-    }
+    }*/
 
-    /// Version avec erreur fatale
+    /*/// Version avec erreur fatale
     #[allow(dead_code)]
     pub fn try_resolve_type_symbol(&self, symbol: NodeId) -> Result<TypeId, EncodingError> {
         self.resolve_type_symbol(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol))
-    }
+    }*/
 
     pub fn resolve_type_symbol_by_name(&self, name_id: SymbolId) -> Option<TypeId> {
         self.type_symbol_to_id.get(&name_id).copied()
@@ -238,14 +238,14 @@ impl EncodingRegistry {
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol.clone()))
     }
 
-    pub fn resolve_object(&self, symbol: NodeId) -> Option<ObjectId> {
+    /* pub fn resolve_object(&self, symbol: NodeId) -> Option<ObjectId> {
         self.object_to_id.get(&symbol).copied()
     }
 
     pub fn try_resolve_object(&self, symbol: NodeId) -> Result<ObjectId, EncodingError> {
         self.resolve_object(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol.clone()))
-    }
+    }*/
 
     /// Résout un ObjectID à partir de son nom (StringID).
     /// Retourne None si l'objet n'a pas été enregistré en Phase 1.
@@ -337,7 +337,7 @@ impl EncodingRegistry {
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol.clone()))
     }
 
-    pub fn register_type_symbol(&mut self, symbol: SymbolId, node_id: NodeId) -> TypeId {
+    /*pub fn register_type_symbol(&mut self, symbol: SymbolId, node_id: NodeId) -> TypeId {
         // 1. Check if the typing symbol is already registered
         if let Some(&existing_id) = self.type_symbol_to_id.get(&symbol) {
             // Map this specific node to the existing typing ID
@@ -353,14 +353,28 @@ impl EncodingRegistry {
         self.type_node_to_id.insert(node_id, new_id);
 
         new_id
+    }*/
+    pub fn register_type_symbol(&mut self, symbol: SymbolId) -> TypeId {
+        // 1. Si le type existe déjà, on retourne son ID existant
+        if let Some(&existing_id) = self.type_symbol_to_id.get(&symbol) {
+            return existing_id;
+        }
+
+        // 2. Sinon, on génère un nouveau TypeId unique basé sur la taille actuelle
+        let new_id = TypeId::new(self.type_symbol_to_id.len());
+
+        // 3. On l'enregistre uniquement par son nom stable (SymbolId)
+        self.type_symbol_to_id.insert(symbol, new_id);
+
+        new_id
     }
 
-    #[allow(dead_code)]
+    /*#[allow(dead_code)]
     pub fn register_object(&mut self, symbol: NodeId, id: ObjectId) {
         self.object_to_id.insert(symbol, id);
-    }
+    }*/
 
-    pub fn register_object_symbol(&mut self, symbol: SymbolId, node_id: NodeId) -> ObjectId {
+    /*pub fn register_object_symbol(&mut self, symbol: SymbolId, node_id: NodeId) -> ObjectId {
         // 1. On vérifie si l'objet existe déjà (ex: c'est une constante du domaine)
         let id = if let Some(&existing_id) = self.object_symbol_to_id.get(&symbol) {
             existing_id
@@ -374,6 +388,16 @@ impl EncodingRegistry {
         // 3. On lie le NodeId actuel à cet ID pour que try_resolve_object(node_id) fonctionne
         self.object_to_id.insert(node_id, id);
         id
+    }*/
+
+    pub fn register_object_symbol(&mut self, symbol: SymbolId) -> ObjectId {
+        if let Some(&existing_id) = self.object_symbol_to_id.get(&symbol) {
+            return existing_id;
+        }
+
+        let new_id = ObjectId::new(self.object_symbol_to_id.len());
+        self.object_symbol_to_id.insert(symbol, new_id);
+        new_id
     }
 
     pub fn register_predicate(&mut self, symbol: NodeId, id: PredicateSymbolId) {

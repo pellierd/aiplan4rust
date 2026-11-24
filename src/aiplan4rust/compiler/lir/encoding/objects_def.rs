@@ -28,7 +28,7 @@ pub fn encode(
     Ok(())
 }
 
-fn collect_object_ids(
+/*fn collect_object_ids(
     subtree: &SyntaxSubtree<AstNode>,
     registry: &mut EncodingRegistry,
     ir: &mut LiftedProblem,
@@ -59,6 +59,46 @@ fn collect_object_ids(
 
         // C'est un objet propre au problème.
         registry.register_object_symbol(symbol_id, symbol_node_id);
+        ir.add_object_symbol(symbol_id);
+
+        // On l'ajoute à la liste pour le typage en Phase 2
+        object_nodes_ids.push(*typed_symbol_id);
+    }
+
+    Ok(object_nodes_ids)
+}*/
+
+pub fn collect_object_ids(
+    subtree: &SyntaxSubtree<AstNode>,
+    registry: &mut EncodingRegistry,
+    ir: &mut LiftedProblem,
+) -> Result<Vec<NodeId>, EncodingError> {
+    let tree = subtree.tree();
+    // Accès au premier enfant qui est la liste typée
+    let list_node = tree.try_node(subtree.node().try_child(0)?)?;
+    let mut object_nodes_ids = Vec::new();
+
+    for typed_symbol_id in list_node.children() {
+        let typed_symbol_node = tree.try_node(*typed_symbol_id)?;
+        let symbol_node_id = typed_symbol_node.try_child(0)?;
+        let symbol_node = tree.try_node(symbol_node_id)?;
+        let symbol_id = symbol_node.try_ident()?;
+
+        // Récupération de la déclaration via la table des symboles (Linker)
+        let decl = registry
+            .symbol_table()
+            .try_get_declaration(symbol_node_id)?;
+
+        // --- LOGIQUE DE FILTRAGE ---
+        if decl.origin() == Origin::Shared {
+            // C'est une constante du domaine. On l'enregistre dans le registry
+            // uniquement par son nom stable (`symbol_id`).
+            registry.register_object_symbol(symbol_id);
+            continue;
+        }
+
+        // C'est un objet propre au problème.
+        registry.register_object_symbol(symbol_id);
         ir.add_object_symbol(symbol_id);
 
         // On l'ajoute à la liste pour le typage en Phase 2
