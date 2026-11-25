@@ -92,7 +92,7 @@ pub fn encode(
                 }
             }
 
-            let variable_symbols = registry.get_variable_symbols();
+            let variable_symbols = registry.get_variables();
             let action = Action::new_snap(action_symbol_id, parameters, precondition, effect)
                 .with_variable_symbols(variable_symbols);
             ir.add_action_def(action);
@@ -144,7 +144,7 @@ pub fn encode(
                 false,
             )?;
 
-            let variable_symbols = registry.get_variable_symbols();
+            let variable_symbols = registry.get_variables();
             let action =
                 Action::new_durative(action_symbol_id, parameters, duration, condition, effect)
                     .with_variable_symbols(variable_symbols);

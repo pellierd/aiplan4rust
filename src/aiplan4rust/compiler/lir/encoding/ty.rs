@@ -50,7 +50,7 @@ pub fn encode(
         let symbol_id = tree.try_node(primitive_id)?.try_ident()?;
 
         // On résout uniquement par le nom global et stable enregistré lors du domaine
-        if let Some(type_id) = registry.resolve_type_symbol_by_name(symbol_id) {
+        if let Some(type_id) = registry.resolve_type(symbol_id) {
             ty.add_type(type_id);
         } else {
             return Err(SymbolTableError::declaration_not_found_for_usage(primitive_id).into());

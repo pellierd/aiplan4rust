@@ -86,8 +86,8 @@ pub fn encode(
     )?;
 
     // --- ÉTAPE 4 : Stockage ---
-    let variable_symbols = registry.get_variable_symbols();
-    let task_label_symbols = registry.get_task_label_symbols();
+    let variable_symbols = registry.get_variables();
+    let task_label_symbols = registry.get_task_labels();
 
     // Construction de l'objet Method (S'assurer que Method::new accepte ExprId)
     let method_skeleton = MethodDef::new(

@@ -75,7 +75,7 @@ pub fn encode(
 
     // 3. CONSTRUCTION : On utilise task_symbol_id au lieu de name_str_id
     // La signature contient maintenant l'ID typé
-    let variable_symbols = registry.get_variable_symbols();
+    let variable_symbols = registry.get_variables();
     let task_skeleton =
         Task::new(task_symbol_id, parameters).with_variable_symbols(variable_symbols);
 

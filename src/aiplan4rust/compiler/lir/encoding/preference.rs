@@ -41,7 +41,7 @@ pub fn encode(
     let label_symbol = label_node.try_ident()?;
 
     // 2. IDENTITÉ : On réserve l'ID et on l'ajoute au problème via le SymbolId
-    let preference_id = registry.register_preference_symbol(label_symbol);
+    registry.register_preference(label_symbol);
     ir.add_preference_symbol(label_symbol);
 
     // NOTE: On n'encode PAS la logique ici (condition_expr).

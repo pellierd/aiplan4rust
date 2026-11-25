@@ -85,7 +85,7 @@ pub fn collect_type_ids(
         let symbol = symbol_node.try_ident()?;
 
         // Enregistrement uniquement par son identifiant textuel (SymbolId)
-        registry.register_type_symbol(symbol);
+        registry.register_type(symbol);
         ir.add_type_symbol(symbol);
 
         if typed_symbol_node.children().len() > 1 {
@@ -96,7 +96,7 @@ pub fn collect_type_ids(
                 let primitive_type_symbol = primitive_type_node.try_ident()?;
 
                 // Idem pour les sous-types / types parents
-                registry.register_type_symbol(primitive_type_symbol);
+                registry.register_type(primitive_type_symbol);
                 ir.add_type_symbol(primitive_type_symbol);
             }
         }

@@ -53,7 +53,7 @@ pub fn encode(
     )?;
 
     // 2. Récupération des noms de variables pour le debug
-    let variables_symbols = registry.get_variable_symbols();
+    let variables_symbols = registry.get_variables();
 
     // 3. Construction du squelette final
     // On lie l'ID du symbole (functor), les paramètres et le type de retour.

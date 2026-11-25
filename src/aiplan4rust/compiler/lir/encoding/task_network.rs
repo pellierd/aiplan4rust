@@ -46,7 +46,7 @@ fn collect_task_labels(
                 let tagged_task_node = ast.try_node(tagged_task_node_id)?;
                 let tag_node_id = tagged_task_node.try_child(0)?;
                 let tag_node = ast.try_node(tag_node_id)?;
-                registry.register_task_label(tag_node.try_ident()?);
+                registry.register_task_label(tag_node_id, tag_node.try_ident()?);
             }
         }
     }
@@ -130,7 +130,7 @@ fn finalize_task_network(
     registry: &EncodingRegistry,
     builder: &mut ExprBuilder,
 ) -> Result<TaskNetwork, EncodingError> {
-    let num_tasks = registry.task_label_symbols_count();
+    let num_tasks = registry.task_labels_count();
 
     // On utilise désormais ExprId pour task_nodes comme convenu
     let mut task_nodes = vec![ExprId::default(); num_tasks];

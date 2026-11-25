@@ -93,12 +93,12 @@ pub fn collect_object_ids(
         if decl.origin() == Origin::Shared {
             // C'est une constante du domaine. On l'enregistre dans le registry
             // uniquement par son nom stable (`symbol_id`).
-            registry.register_object_symbol(symbol_id);
+            registry.register_object(symbol_id);
             continue;
         }
 
         // C'est un objet propre au problème.
-        registry.register_object_symbol(symbol_id);
+        registry.register_object(symbol_id);
         ir.add_object_symbol(symbol_id);
 
         // On l'ajoute à la liste pour le typage en Phase 2

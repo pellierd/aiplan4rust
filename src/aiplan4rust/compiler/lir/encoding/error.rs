@@ -33,16 +33,17 @@ pub enum EncodingError {
     MissingType { ty: Type<TypeId> },
 
     #[error("Failed to bind {symbol}")]
-    SymbolBindingFailed { symbol: NodeId },
-
-    #[error("Failed to bind {symbol}")]
-    SymbolBindingFailedByName { symbol: SymbolId },
+    SymbolBindingFailed { symbol: SymbolId },
 
     #[error("Failed to bind typing: {ty:?}")] // Changed {types:?} to {ty:?}
     TypeBindingFailed { ty: Type<SymbolId> },
 
     #[error("Failed to find variable with node id: {node_id:?})")]
     VariableNotFound { node_id: NodeId },
+
+    /// Task label not found for a given NodeId.
+    #[error("Failed to find task label with node id: {node_id:?}")]
+    TaskLabelNotFound { node_id: NodeId },
 
     #[error("Builder error: {0}")]
     Builder(#[from] ExprBuilderError),
@@ -106,12 +107,8 @@ impl EncodingError {
     /// - `kind`: The kind of symbol (from your semantic analysis).
     /// - `node_id`: The ID of the AST node.
     #[track_caller]
-    pub fn symbol_binding_failed(symbol: NodeId) -> Self {
+    pub fn symbol_binding_failed(symbol: SymbolId) -> Self {
         Self::SymbolBindingFailed { symbol }.trace()
-    }
-
-    pub fn symbol_binding_failed_by_name(symbol: SymbolId) -> Self {
-        Self::SymbolBindingFailedByName { symbol }.trace() // Ou un autre variant d'erreur si besoin
     }
 
     #[track_caller]
@@ -122,6 +119,12 @@ impl EncodingError {
     #[track_caller]
     pub fn variable_not_found(node_id: NodeId) -> Self {
         Self::VariableNotFound { node_id }.trace()
+    }
+
+    /// Creates a new `TaskLabelNotFound` error for the given AST `NodeId`.
+    #[track_caller]
+    pub fn task_label_not_found(node_id: NodeId) -> Self {
+        Self::TaskLabelNotFound { node_id }.trace()
     }
 }
 

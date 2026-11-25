@@ -53,8 +53,8 @@ pub fn encode(
         builder, // Le builder transmet les ExprId
     )?;
 
-    let variable_symbols = registry.get_variable_symbols();
-    let task_label_symbols = registry.get_task_label_symbols();
+    let variable_symbols = registry.get_variables();
+    let task_label_symbols = registry.get_task_labels();
 
     let init_tw = InitialTaskNetwork::new(parameters, tw)
         .with_variable_symbols(variable_symbols)

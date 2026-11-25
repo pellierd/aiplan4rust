@@ -161,7 +161,7 @@ pub fn encode(
                         let symbol_id = subtree.tree().try_node(task_usage_id)?.try_ident()?;
 
                         let skel_id = registry.try_resolve_task_skeleton(symbol_id)?;
-                        let task_id = registry.try_resolve_task_symbol(symbol_id)?;
+                        let task_id = registry.try_resolve_task(symbol_id)?;
                         builder.task_with_skeleton(task_id, &children_ids[1..], skel_id)
                     }
 
@@ -231,7 +231,7 @@ pub fn encode(
 
                     AstKind::TaskSymbol => {
                         let symbol_id = ast_node.try_ident()?;
-                        builder.task_symbol(registry.try_resolve_task_symbol(symbol_id)?)
+                        builder.task_symbol(registry.try_resolve_task(symbol_id)?)
                     }
 
                     AstKind::Variable => {
@@ -260,7 +260,7 @@ pub fn encode(
                         let symbol_id = ast_node.try_ident()?;
 
                         // Résolution directe par son nom stable dans le registre
-                        builder.object(registry.try_resolve_object_symbol_by_name(symbol_id)?)
+                        builder.object(registry.try_resolve_object(symbol_id)?)
                     }
                     // 4. Numériques & Opérateurs
                     AstKind::Number => builder.number(ast_node.try_number()?),
@@ -302,7 +302,7 @@ pub fn encode(
                     AstKind::Preference => {
                         let pref_name_id = ast_node.children()[0];
                         let symbol = subtree.tree().try_node(pref_name_id)?.try_ident()?;
-                        let pref_symbol_id = registry.register_preference_symbol(symbol);
+                        let pref_symbol_id = registry.register_preference(symbol);
                         builder.preference(pref_symbol_id, children_ids[1])
                     }
 
@@ -362,16 +362,18 @@ pub fn encode(
 
                     // 7. Divers
                     AstKind::TaskLabel => {
-                        builder.task_label(registry.try_resolve_task_label(ast_node.try_ident()?)?)
+                        builder.task_label(registry.try_resolve_task_label(ast_id)?)
                     }
+
                     AstKind::LabeledTask => {
                         // 1. Récupérer le label (le nom 't1', 't2', etc.)
                         let label_node_id = ast_node.children()[0];
                         let label_ident = subtree.tree().try_node(label_node_id)?.try_ident()?;
 
                         // 2. Enregistrer ou résoudre le label dans le registre
-                        // On utilise register pour s'assurer qu'il existe un ID pour ce label dans la méthode
-                        let label_symbol_id = registry.register_task_label(label_ident);
+                        // On passe maintenant le NodeId (label_node_id) et le SymbolId (label_ident)
+                        let label_symbol_id =
+                            registry.register_task_label(label_node_id, label_ident);
 
                         // 3. Récupérer l'ID de la tâche (déjà encodée par Step::Enter)
                         // children_ids[0] car le label n'a pas été poussé sur la pile results
@@ -380,6 +382,7 @@ pub fn encode(
                         // 4. Construire le nœud LIR
                         builder.labeled_task(label_symbol_id, task_expr_id)
                     }
+
                     AstKind::TaskOrderingConstraint => {
                         // Dans l'AST, les enfants sont les étiquettes (TaskLabel)
                         // children_ids contient les ExprId de ces étiquettes déjà encodées
@@ -390,8 +393,9 @@ pub fn encode(
                         builder.task_ordering_constraint(predecessor, successor)
                     }
 
-                    AstKind::PrefName => builder
-                        .pref_name(registry.register_preference_symbol(ast_node.try_ident()?)),
+                    AstKind::PrefName => {
+                        builder.pref_name(registry.register_preference(ast_node.try_ident()?))
+                    }
 
                     AstKind::IsViolated => {
                         // L'enfant unique est le nom de la préférence (PrefName ou PredicateSymbol servant de nom)
@@ -399,7 +403,7 @@ pub fn encode(
                         let symbol = subtree.tree().try_node(pref_name_id)?.try_ident()?;
 
                         // On enregistre/récupère l'ID de la préférence dans le registry
-                        let pref_symbol_id = registry.register_preference_symbol(symbol);
+                        let pref_symbol_id = registry.register_preference(symbol);
 
                         // On construit le nœud "is-violated"
                         builder.is_violated(pref_symbol_id)

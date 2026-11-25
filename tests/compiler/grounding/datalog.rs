@@ -207,7 +207,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
 
         drop(datalog);
 
-        let ctx = LirRenderContext::with_store(&lifted_problem, lifted_problem.store());
+        LirRenderContext::with_store(&lifted_problem, lifted_problem.store());
 
         let mut actual_fluent_set = HashSet::new();
         for tuple in reachable_tuples {

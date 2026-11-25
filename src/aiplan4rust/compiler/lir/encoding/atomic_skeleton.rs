@@ -46,7 +46,7 @@ pub fn encode(
     )?;
 
     // 2. Récupération des symboles de variables pour le debug/affichage
-    let variable_symbols = registry.get_variable_symbols();
+    let variable_symbols = registry.get_variables();
 
     // 3. Construction du squelette final
     // L'AtomicFormulaSkeleton contient l'ID du prédicat et la liste typée des paramètres

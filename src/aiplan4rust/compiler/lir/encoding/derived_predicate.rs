@@ -72,7 +72,7 @@ pub fn encode(
         builder.store_mut(),
     )?;
 
-    let variable_symbols = registry.get_variable_symbols();
+    let variable_symbols = registry.get_variables();
     let head_skeleton = AtomicFormulaSkeleton::new(predicate_id, parameters)
         .with_variable_symbols(variable_symbols);
 
@@ -89,7 +89,7 @@ pub fn encode(
     )?;
 
     // --- STEP 5: Finalization ---
-    let variable_symbols = registry.get_variable_symbols();
+    let variable_symbols = registry.get_variables();
     let derived_predicate = DerivedPredicate::new(head_skeleton_id, head_skeleton, body)
         .with_variable_symbols(variable_symbols);
 

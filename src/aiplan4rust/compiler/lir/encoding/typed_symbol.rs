@@ -17,7 +17,7 @@ pub fn encode_typed_type(
 
     // 2. Résolution du TypeId. On utilise resolve_type_symbol_by_name car
     // c'est la définition même du type.
-    let type_id = registry.try_resolve_type_symbol_by_name(symbol_id)?;
+    let type_id = registry.try_resolve_type(symbol_id)?;
 
     // 3. Encodage du parent (à droite du tiret)
     let ty = if children.len() > 1 {
@@ -43,7 +43,7 @@ pub fn encode_typed_object(
     let symbol_id = ast.try_node(symbol_node_id)?.try_ident()?;
 
     // 2. Résolution de l'ObjectId via le nom
-    let object_id = registry.try_resolve_object_symbol_by_name(symbol_id)?;
+    let object_id = registry.try_resolve_object(symbol_id)?;
 
     // 3. Encodage du typing (à droite du tiret)
     let ty = if children.len() > 1 {
