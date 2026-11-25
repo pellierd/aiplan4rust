@@ -57,8 +57,9 @@ pub fn encode(
 
     // Retrieve the link between this axiom and the base predicate signature.
     let base_predicate_node_id = declaration.derived_source().unwrap();
-    let predicate_id = registry.try_resolve_predicate(base_predicate_node_id)?;
-    let head_skeleton_id = registry.try_resolve_atom_skeleton(base_predicate_node_id)?;
+    let base_symbol_id = ast.try_node(base_predicate_node_id)?.try_ident()?;
+    let predicate_id = registry.try_resolve_predicate(base_symbol_id)?;
+    let head_skeleton_id = registry.try_resolve_atom_skeleton(base_symbol_id)?;
 
     // --- STEP 3: Head Encoding (Local Axiom Variables) ---
     let params_node_id = head_node.try_child(1)?;

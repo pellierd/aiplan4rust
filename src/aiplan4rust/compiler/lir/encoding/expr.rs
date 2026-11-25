@@ -96,10 +96,14 @@ pub fn encode(
                     // 1. Termes Complexes
                     AstKind::AtomicFormula => {
                         let predicate_usage_id = ast_node.children()[0];
-                        let decl = registry.symbol_table().resolve_usage(predicate_usage_id)?;
-                        let effective_id = decl.alias().unwrap_or(decl.source());
-                        let pred_id = registry.try_resolve_predicate(effective_id)?;
-                        let skel_id = registry.try_resolve_atom_skeleton(effective_id)?;
+
+                        // On extrait directement le SymbolId stable depuis le nœud d'utilisation,
+                        // évitant ainsi tout problème de NodeId inter-arbres (domaine vs problème)
+                        let symbol_id = subtree.tree().try_node(predicate_usage_id)?.try_ident()?;
+
+                        let pred_id = registry.try_resolve_predicate(symbol_id)?;
+                        let skel_id = registry.try_resolve_atom_skeleton(symbol_id)?;
+
                         builder.atomic_formula(pred_id, &children_ids[1..], skel_id)
                     }
 
@@ -168,11 +172,10 @@ pub fn encode(
 
                     // 3. Symboles Atomiques
                     AstKind::PredicateSymbol => {
-                        let decl = registry.symbol_table().resolve_usage(ast_id)?;
-                        builder.predicate(
-                            registry
-                                .try_resolve_predicate(decl.alias().unwrap_or(decl.source()))?,
-                        )
+                        // On extrait directement le SymbolId depuis le nœud courant
+                        let symbol_id = ast_node.try_ident()?;
+
+                        builder.predicate(registry.try_resolve_predicate(symbol_id)?)
                     }
 
                     // 3. Symboles de function

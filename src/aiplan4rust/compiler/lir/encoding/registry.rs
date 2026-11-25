@@ -32,11 +32,11 @@ pub struct EncodingRegistry {
     //type_node_to_id: HashMap<NodeId, TypeId>,
     type_symbol_to_id: HashMap<SymbolId, TypeId>,
 
-    predicate_to_id: HashMap<NodeId, PredicateSymbolId>,
+    predicate_to_id: HashMap<SymbolId, PredicateSymbolId>,
 
     /// **Predicate Mapping**: Links a predicate's logical `Symbol`
     /// to its unique positional index in the LIR.
-    atom_skeleton_to_id: HashMap<NodeId, AtomSkeletonId>,
+    atom_skeleton_to_id: HashMap<SymbolId, AtomSkeletonId>,
 
     functor_to_id: HashMap<NodeId, FunctionSymbolId>,
 
@@ -191,30 +191,57 @@ impl EncodingRegistry {
             .ok_or_else(|| EncodingError::type_not_found(name_id))
     }
 
-    /// Récupère l'ID d'un prédicat par le NodeId de son symbole de déclaration.
+    /*/// Récupère l'ID d'un prédicat par le NodeId de son symbole de déclaration.
     pub fn resolve_predicate(&self, symbol: NodeId) -> Option<PredicateSymbolId> {
+        self.predicate_to_id.get(&symbol).copied()
+    }*/
+
+    /// Récupère l'ID d'un prédicat par son SymbolId.
+    pub fn resolve_predicate(&self, symbol: SymbolId) -> Option<PredicateSymbolId> {
         self.predicate_to_id.get(&symbol).copied()
     }
 
-    /// Version avec erreur fatale si le prédicat n'est pas lié dans le registre.
+    /*/// Version avec erreur fatale si le prédicat n'est pas lié dans le registre.
     pub fn try_resolve_predicate(
         &self,
         symbol: NodeId,
     ) -> Result<PredicateSymbolId, EncodingError> {
         self.resolve_predicate(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol))
+    }*/
+
+    /// Version avec erreur fatale si le prédicat n'est pas lié dans le registre.
+    pub fn try_resolve_predicate(
+        &self,
+        symbol: SymbolId,
+    ) -> Result<PredicateSymbolId, EncodingError> {
+        self.resolve_predicate(symbol)
+            .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
+        // Maintenant symbol est un SymbolId !
     }
 
-    pub fn resolve_atom_skeleton(&self, symbol: NodeId) -> Option<AtomSkeletonId> {
+    /*pub fn resolve_atom_skeleton(&self, symbol: NodeId) -> Option<AtomSkeletonId> {
+        self.atom_skeleton_to_id.get(&symbol).copied()
+    }*/
+
+    pub fn resolve_atom_skeleton(&self, symbol: SymbolId) -> Option<AtomSkeletonId> {
         self.atom_skeleton_to_id.get(&symbol).copied()
     }
 
-    pub fn try_resolve_atom_skeleton(
+    /*pub fn try_resolve_atom_skeleton(
         &self,
         symbol: NodeId,
     ) -> Result<AtomSkeletonId, EncodingError> {
         self.resolve_atom_skeleton(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol.clone()))
+    }*/
+
+    pub fn try_resolve_atom_skeleton(
+        &self,
+        symbol: SymbolId,
+    ) -> Result<AtomSkeletonId, EncodingError> {
+        self.resolve_atom_skeleton(symbol)
+            .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
     }
 
     pub fn resolve_functor_symbol(&self, symbol: NodeId) -> Option<FunctionSymbolId> {
@@ -400,11 +427,19 @@ impl EncodingRegistry {
         new_id
     }
 
-    pub fn register_predicate(&mut self, symbol: NodeId, id: PredicateSymbolId) {
+    /*pub fn register_predicate(&mut self, symbol: NodeId, id: PredicateSymbolId) {
+        self.predicate_to_id.insert(symbol, id);
+    }*/
+
+    pub fn register_predicate(&mut self, symbol: SymbolId, id: PredicateSymbolId) {
         self.predicate_to_id.insert(symbol, id);
     }
 
-    pub fn register_atom_skeleton(&mut self, symbol: NodeId, id: AtomSkeletonId) {
+    /*pub fn register_atom_skeleton(&mut self, symbol: NodeId, id: AtomSkeletonId) {
+        self.atom_skeleton_to_id.insert(symbol, id);
+    }*/
+
+    pub fn register_atom_skeleton(&mut self, symbol: SymbolId, id: AtomSkeletonId) {
         self.atom_skeleton_to_id.insert(symbol, id);
     }
 

@@ -52,8 +52,8 @@ pub fn encode(
         // On lie le NodeId de l'AST au PredicateID et au SkeletonID.
         // Quand le builder rencontrera "(at ...)" dans une précondition,
         // il saura quel prédicat et quelle signature utiliser.
-        registry.register_atom_skeleton(name_node_id, skeleton_id);
-        registry.register_predicate(name_node_id, predicate_id);
+        registry.register_atom_skeleton(name_str_id, skeleton_id);
+        registry.register_predicate(name_str_id, predicate_id);
     }
 
     Ok(())
