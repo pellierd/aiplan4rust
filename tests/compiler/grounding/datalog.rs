@@ -6,7 +6,6 @@ use crate::common::fd::{
 use crate::common::io::*;
 use aiplan4rust::aiplan4rust::compiler::grounding::passes::to_pnf;
 use aiplan4rust::aiplan4rust::compiler::grounding::problem::registry::value::ValueRegistry;
-use aiplan4rust::aiplan4rust::compiler::linking::LinkedSemanticContext;
 use aiplan4rust::aiplan4rust::compiler::lir::expr::Expr;
 use aiplan4rust::aiplan4rust::compiler::lir::renderers::LirRenderContext;
 use aiplan4rust::analysis::inertia::evaluator::InertiaEvaluator;
@@ -86,7 +85,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
         };
         let linking = match link(d_res, p_res, &domain_path, problem_path) {
             Some(l) => {
-                println!("########### LINKING ##############\n{}", l);
+                /*println!("########### LINKING ##############\n{}", l);
 
                 let linked_context: &LinkedSemanticContext = l.linked_semantic_context().unwrap();
 
@@ -96,7 +95,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
                         linked_context.interner(),
                     );
                     println!("{}", syntax_str);
-                }
+                }*/
 
                 l
             }
@@ -118,10 +117,10 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
 
         let mut lifted_problem = lir_result.take_lifted_problem().expect("No lifted problem");
 
-        println!(
+        /*println!(
             "################## ENCODING PROBLEM#########################\n{}",
             lifted_problem
-        );
+        );*/
 
         // --- PIPELINE DE PRÉ-TRAITEMENT ---
 
@@ -324,7 +323,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
 
     success
 }
-// IPC 1998
+/// IPC 1998
 //#[test_case("tests/fixtures/pddl/ipc98/assembly"; "ipc98_pddl_adl_assembly")]
 //#[test_case("tests/fixtures/pddl/ipc98/gripper/adl"; "ipc98_pddl_adl_gripper")]
 #[test_case("tests/fixtures/pddl/ipc98/gripper/strips"; "ipc98_pddl_strips_gripper")]
@@ -487,7 +486,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
 ////#[test_case("tests/fixtures/pddl/ipc04/umts/flaw-temporal-timewindows-compi/strips-fluents-temporal"; "ipc04_pddl_flaw_temporal_timewindows_compiled_strips_fluents_umts")]
 //#[test_case("tests/fixtures/pddl/ipc04/umts/temporal/strips-fluents-temporal"; "ipc04_pddl_temporal_strips_fluents_umts")]
 //#[test_case("tests/fixtures/pddl/ipc04/umts/temporal-timewindows/strips-fluents-temporal-timedli"; "ipc04_pddl_temporal_timewindows_strips_fluents_timedliterals_umts")]
-//#[test_case("tests/fixtures/pddl/ipc04/umts/temporal-timewindows-compiled/strips-fluents-temporal"; "ipc04_pddl_temporal_timewindows_compiled_strips_fluents_umts")]
+//#[test_case("tests/fixtures/pddl/ipc04/umts/temporal-timewindows-compiled/strips-fluents-temporal"; "ipc04_pddl_temporal_timewindows_compiled_strips_fluents_umts")]*/
 // IPC 2006
 //#[test_case("tests/fixtures/pddl/ipc06/openstacks/metric-time/adl"; "ipc06_pddl_openstacks_metric_time_adl")]
 //#[test_case("tests/fixtures/pddl/ipc06/openstacks/metric-time/strips"; "ipc06_pddl_openstacks_metric_time_strips")]
