@@ -146,12 +146,22 @@ pub fn encode(
                         builder.function_term(func_id, &children_ids[1..], skel_id)
                     }
 
-                    AstKind::Task => {
+                    /*AstKind::Task => {
                         let task_usage_id = ast_node.children()[0];
                         let decl = registry.symbol_table().resolve_usage(task_usage_id)?;
                         let effective_id = decl.alias().unwrap_or(decl.source());
                         let skel_id = registry.try_resolve_task_skeleton(effective_id)?;
                         let task_id = registry.try_resolve_task_symbol(effective_id)?;
+                        builder.task_with_skeleton(task_id, &children_ids[1..], skel_id)
+                    }*/
+                    AstKind::Task => {
+                        let task_usage_id = ast_node.children()[0];
+
+                        // On extrait directement le SymbolId du nœud d'utilisation de la tâche
+                        let symbol_id = subtree.tree().try_node(task_usage_id)?.try_ident()?;
+
+                        let skel_id = registry.try_resolve_task_skeleton(symbol_id)?;
+                        let task_id = registry.try_resolve_task_symbol(symbol_id)?;
                         builder.task_with_skeleton(task_id, &children_ids[1..], skel_id)
                     }
 
@@ -220,11 +230,8 @@ pub fn encode(
                     }
 
                     AstKind::TaskSymbol => {
-                        let decl = registry.symbol_table().resolve_usage(ast_id)?;
-                        builder.task_symbol(
-                            registry
-                                .try_resolve_task_symbol(decl.alias().unwrap_or(decl.source()))?,
-                        )
+                        let symbol_id = ast_node.try_ident()?;
+                        builder.task_symbol(registry.try_resolve_task_symbol(symbol_id)?)
                     }
 
                     AstKind::Variable => {

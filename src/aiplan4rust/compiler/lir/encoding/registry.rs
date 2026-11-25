@@ -49,8 +49,8 @@ pub struct EncodingRegistry {
     //object_to_id: HashMap<NodeId, ObjectId>,
     object_symbol_to_id: HashMap<SymbolId, ObjectId>,
 
-    task_symbol_to_id: HashMap<NodeId, TaskSymbolId>,
-    task_skeleton_to_id: HashMap<NodeId, TaskSkeletonId>,
+    task_symbol_to_id: HashMap<SymbolId, TaskSymbolId>,
+    task_skeleton_to_id: HashMap<SymbolId, TaskSkeletonId>,
 
     /// **Variable Mapping**: Links a variable's declaration `NodeId` (from AST)
     /// to its local `VariableID` index (0, 1, 2...).
@@ -342,25 +342,46 @@ impl EncodingRegistry {
         self.variable_id_to_symbol.clear();
     }
 
-    pub fn resolve_task_symbol(&self, symbol: NodeId) -> Option<TaskSymbolId> {
+    /*pub fn resolve_task_symbol(&self, symbol: NodeId) -> Option<TaskSymbolId> {
+        self.task_symbol_to_id.get(&symbol).copied()
+    }*/
+
+    pub fn resolve_task_symbol(&self, symbol: SymbolId) -> Option<TaskSymbolId> {
         self.task_symbol_to_id.get(&symbol).copied()
     }
 
-    pub fn try_resolve_task_symbol(&self, symbol: NodeId) -> Result<TaskSymbolId, EncodingError> {
+    /*pub fn try_resolve_task_symbol(&self, symbol: NodeId) -> Result<TaskSymbolId, EncodingError> {
         self.resolve_task_symbol(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol))
+    }*/
+
+    pub fn try_resolve_task_symbol(&self, symbol: SymbolId) -> Result<TaskSymbolId, EncodingError> {
+        self.resolve_task_symbol(symbol)
+            .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
     }
 
-    pub fn resolve_task_skeleton(&self, symbol: NodeId) -> Option<TaskSkeletonId> {
+    /*pub fn resolve_task_skeleton(&self, symbol: NodeId) -> Option<TaskSkeletonId> {
+        self.task_skeleton_to_id.get(&symbol).copied()
+    }*/
+
+    pub fn resolve_task_skeleton(&self, symbol: SymbolId) -> Option<TaskSkeletonId> {
         self.task_skeleton_to_id.get(&symbol).copied()
     }
 
-    pub fn try_resolve_task_skeleton(
+    /*pub fn try_resolve_task_skeleton(
         &self,
         symbol: NodeId,
     ) -> Result<TaskSkeletonId, EncodingError> {
         self.resolve_task_skeleton(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol.clone()))
+    }*/
+
+    pub fn try_resolve_task_skeleton(
+        &self,
+        symbol: SymbolId,
+    ) -> Result<TaskSkeletonId, EncodingError> {
+        self.resolve_task_skeleton(symbol)
+            .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
     }
 
     #[allow(dead_code)]
@@ -464,11 +485,19 @@ impl EncodingRegistry {
         self.function_skeleton_to_id.insert(symbol, id);
     }
 
-    pub fn register_task_skeleton(&mut self, symbol: NodeId, id: TaskSkeletonId) {
+    /*pub fn register_task_skeleton(&mut self, symbol: NodeId, id: TaskSkeletonId) {
+        self.task_skeleton_to_id.insert(symbol, id);
+    }*/
+
+    pub fn register_task_skeleton(&mut self, symbol: SymbolId, id: TaskSkeletonId) {
         self.task_skeleton_to_id.insert(symbol, id);
     }
 
-    pub fn register_task_symbol(&mut self, symbol: NodeId, id: TaskSymbolId) {
+    /*pub fn register_task_symbol(&mut self, symbol: NodeId, id: TaskSymbolId) {
+        self.task_symbol_to_id.insert(symbol, id);
+    }*/
+
+    pub fn register_task_symbol(&mut self, symbol: SymbolId, id: TaskSymbolId) {
         self.task_symbol_to_id.insert(symbol, id);
     }
 

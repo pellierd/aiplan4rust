@@ -83,9 +83,9 @@ pub fn encode(
     // Note: add_task_def ne renvoie plus que le skeleton_id puisque le symbol_id est déjà connu
     let task_skeleton_id = ir.add_task_def(task_skeleton);
 
-    // 5. MAPPING : On lie le nœud AST aux deux types d'IDs
-    registry.register_task_skeleton(task_symbol_node_id, task_skeleton_id);
-    registry.register_task_symbol(task_symbol_node_id, task_symbol_id);
+    // 5. MAPPING : On lie le SymbolId aux deux types d'IDs du LIR
+    registry.register_task_skeleton(name_str_id, task_skeleton_id);
+    registry.register_task_symbol(name_str_id, task_symbol_id);
 
     Ok(())
 }
