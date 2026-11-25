@@ -40,13 +40,9 @@ pub fn encode(
     let label_node = tree.try_node(label_node_id)?;
     let label_symbol = label_node.try_ident()?;
 
-    // 2. IDENTITÉ : On réserve l'ID et on l'ajoute au problème
+    // 2. IDENTITÉ : On réserve l'ID et on l'ajoute au problème via le SymbolId
     let preference_id = registry.register_preference_symbol(label_symbol);
     ir.add_preference_symbol(label_symbol);
-
-    // 3. MAPPING : On lie le NodeId de l'AST à l'ID du LIR
-    // Indispensable pour que expr::encode puisse résoudre le symbole plus tard
-    registry.register_preference(label_node_id, preference_id);
 
     // NOTE: On n'encode PAS la logique ici (condition_expr).
     // La logique sera encodée récursivement via goal::encode ou constraints::encode

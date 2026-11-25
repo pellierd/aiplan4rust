@@ -59,7 +59,6 @@ pub struct EncodingRegistry {
     variable_id_to_symbol: Vec<SymbolId>,
 
     /// Map un NodeId de déclaration vers un PreferenceSymbolId.
-    preference_to_id: HashMap<NodeId, PreferenceSymbolId>,
     preference_symbol_to_id: HashMap<SymbolId, PreferenceSymbolId>,
 
     task_label_to_id: HashMap<SymbolId, TaskLabelSymbolId>,
@@ -105,7 +104,7 @@ impl EncodingRegistry {
             task_symbol_to_id: HashMap::new(),
             variable_to_id: HashMap::new(),
             variable_id_to_symbol: Vec::new(),
-            preference_to_id: HashMap::new(),
+            //preference_to_id: HashMap::new(),
             preference_symbol_to_id: HashMap::new(),
             task_label_to_id: HashMap::new(),
             task_label_id_to_symbol: Vec::new(),
@@ -384,7 +383,7 @@ impl EncodingRegistry {
             .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
     }
 
-    #[allow(dead_code)]
+    /*#[allow(dead_code)]
     pub fn resolve_preference(&self, symbol: NodeId) -> Option<PreferenceSymbolId> {
         self.preference_to_id.get(&symbol).copied()
     }
@@ -396,7 +395,7 @@ impl EncodingRegistry {
     ) -> Result<PreferenceSymbolId, EncodingError> {
         self.resolve_preference(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol.clone()))
-    }
+    }*/
 
     /*pub fn register_type_symbol(&mut self, symbol: SymbolId, node_id: NodeId) -> TypeId {
         // 1. Check if the typing symbol is already registered
@@ -512,11 +511,11 @@ impl EncodingRegistry {
         id
     }
 
-    /// Lie un NodeId spécifique (celui du nœud Preference) à un PreferenceSymbolId.
+    /*/// Lie un NodeId spécifique (celui du nœud Preference) à un PreferenceSymbolId.
     /// Utilisé pendant la Phase 1 (Collection) pour marquer la définition.
     pub fn register_preference(&mut self, node_id: NodeId, id: PreferenceSymbolId) {
         self.preference_to_id.insert(node_id, id);
-    }
+    }*/
 
     /// Résout un nom de préférence (utilisé dans les expressions is-violated).
     #[allow(dead_code)]
