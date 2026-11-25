@@ -73,9 +73,9 @@ pub fn encode(
         let function_skeleton_id = ir.add_function_def(function_skeleton);
 
         // 6. MAPPING : Enregistrement pour la Phase 2 (ExprBuilder)
-        // Lie le NodeId du nom à son identité logique et sa signature structurelle.
-        registry.register_function_skeleton(functor_node_id, function_skeleton_id);
-        registry.register_functor(functor_node_id, functor_id);
+        // Lie le SymbolId du nom à son identité logique et sa signature structurelle.
+        registry.register_function_skeleton(functor_str_id, function_skeleton_id);
+        registry.register_functor(functor_str_id, functor_id);
     }
 
     Ok(())

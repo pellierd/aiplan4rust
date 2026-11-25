@@ -16,7 +16,7 @@ use crate::aiplan4rust::compiler::lir::encoding::{
 use crate::aiplan4rust::compiler::lir::expr::{ExprBuilder, ExprStore};
 use crate::aiplan4rust::compiler::lir::problem::skeleton::AtomicFunctionSkeleton;
 use crate::aiplan4rust::compiler::lir::problem::LiftedProblem;
-use crate::aiplan4rust::compiler::syntax::ast::tree::{Node, NodeId, SyntaxSubtree, Tree};
+use crate::aiplan4rust::compiler::syntax::ast::tree::{Node, SyntaxSubtree, Tree};
 use crate::aiplan4rust::compiler::syntax::ast::{AstKind, AstNode};
 use crate::aiplan4rust::support::interner::SymbolInterner;
 use crate::aiplan4rust::support::lang::{Requirement, SymbolId, Type, TypeId, TypedList};
@@ -220,7 +220,6 @@ pub fn encode_builtin_functions(
             ir,
             store,
             SymbolInterner::TOTAL_COST_SYMBOL_ID,
-            EncodingRegistry::TOTAL_COST_NODE_ID,
             TypeId::NUMBER_TYPE_ID,
         )?;
     }
@@ -233,7 +232,6 @@ pub fn encode_builtin_functions(
             ir,
             store,
             SymbolInterner::TOTAL_TIME_SYMBOL_ID,
-            EncodingRegistry::TOTAL_TIME_NODE_ID,
             TypeId::NUMBER_TYPE_ID,
         )?;
     }
@@ -263,17 +261,16 @@ pub fn encode_builtin_functions(
 ///
 /// Returns a [`LirError`] if the registration process fails or if there is a
 /// conflict in the registry.
-fn register_builtin_function(
+pub fn register_builtin_function(
     registry: &mut EncodingRegistry,
     ir: &mut LiftedProblem,
     store: &mut ExprStore,
     symbol_id: SymbolId,
-    virtual_node_id: NodeId,
     return_type: TypeId,
 ) -> Result<(), EncodingError> {
-    // 1. Register the function symbol and its virtual mapping
+    // 1. Register the function symbol and its mapping using the SymbolId directly
     let sym = ir.add_function_symbol(symbol_id);
-    registry.register_functor(virtual_node_id, sym);
+    registry.register_functor(symbol_id, sym);
 
     // 2. Define and register the function skeleton (signature)
     // System functions like total-time/total-cost always have an empty parameter list.
@@ -282,7 +279,7 @@ fn register_builtin_function(
     let skeleton = AtomicFunctionSkeleton::new(sym, empty_params_id, Type::primitive(return_type));
 
     let def_id = ir.add_function_def(skeleton);
-    registry.register_function_skeleton(virtual_node_id, def_id);
+    registry.register_function_skeleton(symbol_id, def_id);
 
     Ok(())
 }

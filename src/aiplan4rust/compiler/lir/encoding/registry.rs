@@ -38,11 +38,11 @@ pub struct EncodingRegistry {
     /// to its unique positional index in the LIR.
     atom_skeleton_to_id: HashMap<SymbolId, AtomSkeletonId>,
 
-    functor_to_id: HashMap<NodeId, FunctionSymbolId>,
+    functor_to_id: HashMap<SymbolId, FunctionSymbolId>,
 
     /// **Function Mapping**: Links a function's logical `Symbol`
     /// to its unique index in the LIR.
-    function_skeleton_to_id: HashMap<NodeId, FunctionSkeletonId>,
+    function_skeleton_to_id: HashMap<SymbolId, FunctionSkeletonId>,
 
     /// **Object Mapping**: Links a logical `Symbol` (either a global Constant
     /// from the domain or an Object from the problem) to its unique index.
@@ -75,14 +75,6 @@ pub struct EncodingRegistry {
 }
 
 impl EncodingRegistry {
-    /// Reserved [`NodeId`] for the implicit `total-time` function.
-    /// Maps to the temporal fluent representing elapsed plan time.
-    pub const TOTAL_TIME_NODE_ID: NodeId = NodeId::new(usize::MAX - 1);
-
-    /// Reserved [`NodeId`] for the implicit `total-cost` function.
-    /// Maps to the numeric fluent representing cumulative action costs.
-    pub const TOTAL_COST_NODE_ID: NodeId = NodeId::new(usize::MAX - 2);
-
     /// Reserved [`NodeId`] for the implicit `?duration` variable.
     ///
     /// This identifier is used to represent the special variable `?duration`
@@ -244,25 +236,46 @@ impl EncodingRegistry {
             .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
     }
 
-    pub fn resolve_functor_symbol(&self, symbol: NodeId) -> Option<FunctionSymbolId> {
+    /*pub fn resolve_functor_symbol(&self, symbol: NodeId) -> Option<FunctionSymbolId> {
+        self.functor_to_id.get(&symbol).copied()
+    }*/
+
+    pub fn resolve_functor_symbol(&self, symbol: SymbolId) -> Option<FunctionSymbolId> {
         self.functor_to_id.get(&symbol).copied()
     }
 
-    pub fn try_resolve_functor(&self, symbol: NodeId) -> Result<FunctionSymbolId, EncodingError> {
+    /*pub fn try_resolve_functor(&self, symbol: NodeId) -> Result<FunctionSymbolId, EncodingError> {
         self.resolve_functor_symbol(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol))
+    }*/
+
+    pub fn try_resolve_functor(&self, symbol: SymbolId) -> Result<FunctionSymbolId, EncodingError> {
+        self.resolve_functor_symbol(symbol)
+            .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
     }
 
-    pub fn resolve_function_skeleton(&self, symbol: NodeId) -> Option<FunctionSkeletonId> {
+    /*pub fn resolve_function_skeleton(&self, symbol: NodeId) -> Option<FunctionSkeletonId> {
+        self.function_skeleton_to_id.get(&symbol).copied()
+    }*/
+
+    pub fn resolve_function_skeleton(&self, symbol: SymbolId) -> Option<FunctionSkeletonId> {
         self.function_skeleton_to_id.get(&symbol).copied()
     }
 
-    pub fn try_resolve_function_skeleton(
+    /*pub fn try_resolve_function_skeleton(
         &self,
         symbol: NodeId,
     ) -> Result<FunctionSkeletonId, EncodingError> {
         self.resolve_function_skeleton(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol.clone()))
+    }*/
+
+    pub fn try_resolve_function_skeleton(
+        &self,
+        symbol: SymbolId,
+    ) -> Result<FunctionSkeletonId, EncodingError> {
+        self.resolve_function_skeleton(symbol)
+            .ok_or_else(|| EncodingError::symbol_binding_failed_by_name(symbol))
     }
 
     /* pub fn resolve_object(&self, symbol: NodeId) -> Option<ObjectId> {
@@ -443,11 +456,11 @@ impl EncodingRegistry {
         self.atom_skeleton_to_id.insert(symbol, id);
     }
 
-    pub fn register_functor(&mut self, symbol: NodeId, id: FunctionSymbolId) {
+    pub fn register_functor(&mut self, symbol: SymbolId, id: FunctionSymbolId) {
         self.functor_to_id.insert(symbol, id);
     }
 
-    pub fn register_function_skeleton(&mut self, symbol: NodeId, id: FunctionSkeletonId) {
+    pub fn register_function_skeleton(&mut self, symbol: SymbolId, id: FunctionSkeletonId) {
         self.function_skeleton_to_id.insert(symbol, id);
     }
 

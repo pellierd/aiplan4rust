@@ -107,7 +107,7 @@ pub fn encode(
                         builder.atomic_formula(pred_id, &children_ids[1..], skel_id)
                     }
 
-                    AstKind::Function => {
+                    /*AstKind::Function => {
                         let function_id = ast_node.children()[0];
                         let symbol = subtree.tree().try_node(function_id)?.try_ident()?;
                         let effective_id = match symbol {
@@ -124,6 +124,25 @@ pub fn encode(
                         };
                         let skel_id = registry.try_resolve_function_skeleton(effective_id)?;
                         let func_id = registry.try_resolve_functor(effective_id)?;
+                        builder.function_term(func_id, &children_ids[1..], skel_id)
+                    }*/
+                    AstKind::Function => {
+                        let function_id = ast_node.children()[0];
+                        let symbol = subtree.tree().try_node(function_id)?.try_ident()?;
+
+                        // On résout directement le SymbolId en utilisant les constantes explicites
+                        let symbol_id = match symbol {
+                            SymbolInterner::TOTAL_TIME_SYMBOL_ID => {
+                                SymbolInterner::TOTAL_TIME_SYMBOL_ID
+                            }
+                            SymbolInterner::TOTAL_COST_SYMBOL_ID => {
+                                SymbolInterner::TOTAL_COST_SYMBOL_ID
+                            }
+                            _ => symbol,
+                        };
+
+                        let skel_id = registry.try_resolve_function_skeleton(symbol_id)?;
+                        let func_id = registry.try_resolve_functor(symbol_id)?;
                         builder.function_term(func_id, &children_ids[1..], skel_id)
                     }
 
@@ -182,23 +201,21 @@ pub fn encode(
                     AstKind::FunctionSymbol => {
                         let symbol = ast_node.try_ident()?;
 
-                        // 1. On identifie l'ID de nœud effectif (en gérant les réservés)
-                        let effective_node_id = match symbol {
+                        // 1. On identifie le symbole ou l'identifiant effectif (en gérant les réservés)
+                        let symbol = match symbol {
                             SymbolInterner::TOTAL_TIME_SYMBOL_ID => {
-                                EncodingRegistry::TOTAL_TIME_NODE_ID
+                                // On convertit l'ID de nœud réservé en son SymbolId équivalent si besoin,
+                                // ou on garde la logique de résolution correspondante
+                                SymbolInterner::TOTAL_TIME_SYMBOL_ID
                             }
                             SymbolInterner::TOTAL_COST_SYMBOL_ID => {
-                                EncodingRegistry::TOTAL_COST_NODE_ID
+                                SymbolInterner::TOTAL_COST_SYMBOL_ID
                             }
-                            _ => {
-                                // Pour les fonctions normales, on passe par la table des symboles
-                                let decl = registry.symbol_table().resolve_usage(ast_id)?;
-                                decl.alias().unwrap_or(decl.source())
-                            }
+                            _ => symbol,
                         };
 
-                        // 2. On résout le functor LIR
-                        let func_id = registry.try_resolve_functor(effective_node_id)?;
+                        // 2. On résout le functor LIR avec le symbole
+                        let func_id = registry.try_resolve_functor(symbol)?;
                         builder.function_symbol(func_id)
                     }
 
