@@ -5,7 +5,7 @@
 //! the various compilation and encoding phases of the Datalog pipeline.
 
 use crate::aiplan4rust::compiler::grounding::analysis::inertia::table::InertiaTable;
-use crate::aiplan4rust::compiler::lir::normalization::typing::problem::ROOT_TYPE_ID;
+use crate::aiplan4rust::compiler::lir::problem::ROOT_TYPE_ID;
 use crate::aiplan4rust::support::lang::{AtomSkeletonId, TypeId, TypedListId};
 
 /// Encapsulates contextual configuration and reference mappings for Datalog translation.

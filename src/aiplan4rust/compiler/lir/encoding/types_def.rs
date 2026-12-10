@@ -6,6 +6,7 @@
 
 use crate::aiplan4rust::compiler::lir::encoding::{typed_symbol, EncodingError, EncodingRegistry};
 use crate::aiplan4rust::compiler::lir::problem::LiftedProblem;
+use crate::aiplan4rust::compiler::lir::problem::ROOT_TYPE_NAME;
 use crate::aiplan4rust::compiler::syntax::ast::arena::ArenaNode;
 use crate::aiplan4rust::compiler::syntax::ast::tree::SyntaxSubtree;
 use crate::aiplan4rust::compiler::syntax::ast::AstNode;
@@ -50,31 +51,33 @@ pub fn encode(
     Ok(())
 }
 
-/// Phase 1: Collects all typing identifiers (types and their supertypes)
-/// and assigns them unique IDs in the evaluator.
+/// Phase 1: Collects all type identifiers (declared types and their parent types)
+/// and registers them in both the encoding registry and the problem symbol table.
 ///
-/// This pass performs an initial scan of the `:types` block to register
-/// every typing name before inheritance resolution occurs. It ensures
-/// that types appearing only as parents (e.g., 'object' in 'number - object')
-/// are assigned a `TypeID`.
-///
-/// This prevents "unknown typing" errors during Phase 2, especially when
-/// parents are used before being defined or are implicit root types.
+/// This pass performs an initial scan of the `:types` block to register type
+/// symbols before inheritance resolution occurs, ensuring parent types appearing
+/// in supertype lists are registered alongside declared types.
 ///
 /// # Arguments
 ///
 /// * `subtree` - The syntax subtree representing the `TypesDef` node.
-/// * `evaluator` - The mutable encoding context where typing symbols are mapped to `TypeID`s.
+/// * `registry` - The mutable [`EncodingRegistry`] mapping type symbols to [`TypeId`]s.
+/// * `ir` - The mutable [`LiftedProblem`] where type symbols are recorded.
 ///
 /// # Returns
 ///
-/// * `Ok(())` - If all identifiers were successfully discovered and registered.
-/// * `Err(LirError)` - If the AST structure is unexpected or nodes are inaccessible.
+/// * `Ok(())` - If all type identifiers were discovered and registered.
+/// * `Err(EncodingError)` - If the AST structure is unexpected or nodes are inaccessible.
 pub fn collect_type_ids(
     subtree: &SyntaxSubtree<AstNode>,
     registry: &mut EncodingRegistry,
     ir: &mut LiftedProblem,
 ) -> Result<(), EncodingError> {
+    // 1. Register the root sentinel type first so it gets the initial ID.
+    let root_symbol = ir.interner_mut().intern_symbol(ROOT_TYPE_NAME.to_string());
+    registry.register_type(root_symbol);
+    ir.add_type_symbol(root_symbol);
+
     let tree = subtree.tree();
     let list_node = tree.try_node(subtree.node().try_child(0)?)?;
 
@@ -84,7 +87,7 @@ pub fn collect_type_ids(
         let symbol_node = tree.try_node(symbol_node_id)?;
         let symbol = symbol_node.try_ident()?;
 
-        // Enregistrement uniquement par son identifiant textuel (SymbolId)
+        // Register by canonical symbol ID so lookups remain consistent across subtrees.
         registry.register_type(symbol);
         ir.add_type_symbol(symbol);
 
@@ -95,7 +98,7 @@ pub fn collect_type_ids(
                 let primitive_type_node = tree.try_node(primitive_type_id)?;
                 let primitive_type_symbol = primitive_type_node.try_ident()?;
 
-                // Idem pour les sous-types / types parents
+                // Register referenced parent/member type symbols as well.
                 registry.register_type(primitive_type_symbol);
                 ir.add_type_symbol(primitive_type_symbol);
             }

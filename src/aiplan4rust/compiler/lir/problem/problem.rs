@@ -65,6 +65,13 @@ use core::fmt::Formatter;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+/// The reserved name for the root of all types in PDDL.
+pub const ROOT_TYPE_NAME: &str = "<root_type>";
+
+/// The fixed identifier for the root type.
+/// Using 0 is optimal for bitsets and array indexing in the grounder.
+pub const ROOT_TYPE_ID: TypeId = TypeId::new(0);
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Problem {
     /// Interner for efficient string storage and deduplication.

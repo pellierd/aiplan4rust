@@ -61,7 +61,7 @@ pub struct EncodingRegistry {
     /// Map un NodeId de déclaration vers un PreferenceSymbolId.
     preference_to_id: HashMap<SymbolId, PreferenceSymbolId>,
 
-    task_label_to_id: HashMap<NodeId, TaskLabelSymbolId>,
+    task_label_to_id: HashMap<SymbolId, TaskLabelSymbolId>,
     task_label_id_to_symbol: Vec<SymbolId>,
 
     // --- WORKSPACE BUFFERS (Reusable memory) ---
@@ -348,12 +348,12 @@ impl EncodingRegistry {
         // Note: On peut améliorer l'erreur si tu as un variant spécifique
     }
 
-    /*pub fn register_task_label(&mut self, symbol: SymbolId) -> TaskLabelSymbolId {
+    pub fn register_task_label(&mut self, symbol: SymbolId) -> TaskLabelSymbolId {
         if let Some(&id) = self.task_label_to_id.get(&symbol) {
             return id;
         }
 
-        let id = TaskLabelSymbolId::new(self.task_label_to_id.len());
+        let id = TaskLabelSymbolId::new(self.task_label_id_to_symbol.len());
         self.task_label_to_id.insert(symbol, id);
         self.task_label_id_to_symbol.push(symbol);
 
@@ -371,35 +371,7 @@ impl EncodingRegistry {
         self.resolve_task_label(symbol)
             .ok_or_else(|| EncodingError::symbol_binding_failed(symbol))
     }
-    /// La méthode dont tu as besoin dans finalize_task_network
-    #[allow(dead_code)]
-    pub fn resolve_task_label_symbol(&self, id: TaskLabelSymbolId) -> SymbolId {
-        self.task_label_id_to_symbol[id.as_usize()]
-    }*/
 
-    pub fn register_task_label(&mut self, node_id: NodeId, symbol: SymbolId) -> TaskLabelSymbolId {
-        if let Some(&id) = self.task_label_to_id.get(&node_id) {
-            return id;
-        }
-
-        let id = TaskLabelSymbolId::new(self.task_label_id_to_symbol.len());
-        self.task_label_to_id.insert(node_id, id);
-        self.task_label_id_to_symbol.push(symbol);
-
-        id
-    }
-
-    pub fn resolve_task_label(&self, node_id: NodeId) -> Option<TaskLabelSymbolId> {
-        self.task_label_to_id.get(&node_id).copied()
-    }
-
-    pub fn try_resolve_task_label(
-        &self,
-        node_id: NodeId,
-    ) -> Result<TaskLabelSymbolId, EncodingError> {
-        self.resolve_task_label(node_id)
-            .ok_or_else(|| EncodingError::task_label_not_found(node_id))
-    }
     pub fn get_task_labels(&self) -> SymbolRegistry<TaskLabelSymbolId> {
         let mut registry = SymbolRegistry::new();
         for &symbol in self.task_label_id_to_symbol.iter() {

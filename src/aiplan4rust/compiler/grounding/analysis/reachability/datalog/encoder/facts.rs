@@ -66,7 +66,7 @@ use crate::analysis::reachability::datalog::state::DatalogState;
 ///
 /// - **Time Complexity:** $\mathcal{O}(N)$, where $N$ is the number of domain types.
 /// - **Space Complexity:** $\mathcal{O}(N)$ allocation for `type_to_skeleton`.
-pub(crate) fn declare_type_defs(
+/*pub(crate) fn declare_type_defs(
     type_defs: &[TypedSymbol<TypeId, TypeId>],
     type_to_skeleton: &mut Vec<AtomSkeletonId>,
     state: &mut DatalogState<'_>,
@@ -97,6 +97,29 @@ pub(crate) fn declare_type_defs(
 
     // Append ROOT sentinel as the last element
     type_to_skeleton.push(root_type_sk);
+}*/
+
+pub(crate) fn declare_type_defs(
+    type_defs: &[TypedSymbol<TypeId, TypeId>],
+    type_to_skeleton: &mut Vec<AtomSkeletonId>,
+    state: &mut DatalogState<'_>,
+) {
+    let num_types = type_defs.len();
+
+    // On alloue de l'espace pour le ROOT (index 0) + les N types du domaine
+    *type_to_skeleton = Vec::with_capacity(num_types + 1);
+
+    // 1. Allouer en premier le squelette pour le ROOT (index 0 de type_to_skeleton)
+    let root_type_sk = AtomSkeletonId::from(*state.next_aux_id);
+    *state.next_aux_id += 1;
+    type_to_skeleton.push(root_type_sk);
+
+    // 2. Allouer ensuite les types du domaine séquentiellement (indices 1 à N)
+    for _ in 0..num_types {
+        let sk_id = AtomSkeletonId::from(*state.next_aux_id);
+        *state.next_aux_id += 1;
+        type_to_skeleton.push(sk_id);
+    }
 }
 
 /// Iterates over and declares all domain action definitions in Datalog.

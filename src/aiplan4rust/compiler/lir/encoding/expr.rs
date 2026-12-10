@@ -362,7 +362,8 @@ pub fn encode(
 
                     // 7. Divers
                     AstKind::TaskLabel => {
-                        builder.task_label(registry.try_resolve_task_label(ast_id)?)
+                        let symbol_id = ast_node.try_ident()?;
+                        builder.task_label(registry.try_resolve_task_label(symbol_id)?)
                     }
 
                     AstKind::LabeledTask => {
@@ -370,10 +371,8 @@ pub fn encode(
                         let label_node_id = ast_node.children()[0];
                         let label_ident = subtree.tree().try_node(label_node_id)?.try_ident()?;
 
-                        // 2. Enregistrer ou résoudre le label dans le registre
-                        // On passe maintenant le NodeId (label_node_id) et le SymbolId (label_ident)
-                        let label_symbol_id =
-                            registry.register_task_label(label_node_id, label_ident);
+                        // 2. Enregistrer ou résoudre le label dans le registre via son SymbolId
+                        let label_symbol_id = registry.register_task_label(label_ident);
 
                         // 3. Récupérer l'ID de la tâche (déjà encodée par Step::Enter)
                         // children_ids[0] car le label n'a pas été poussé sur la pile results

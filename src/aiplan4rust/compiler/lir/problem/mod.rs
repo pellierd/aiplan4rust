@@ -21,3 +21,6 @@ pub use task_network::TaskNetwork;
 
 pub use domain_def::DomainDef;
 pub use problem_def::ProblemDef;
+
+pub use problem::ROOT_TYPE_ID;
+pub use problem::ROOT_TYPE_NAME;

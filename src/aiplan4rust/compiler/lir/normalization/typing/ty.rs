@@ -1,58 +1,57 @@
-//! # Type In-Place Normalization
+//! # Type Normalization
 //!
-//! This module implements the support logic for simplifying the Lifted IR (LIR) type system.
-//! It ensures that every type in the problem is reduced to a single, atomic identifier.
+//! This module implements normalization logic for simplifying the Lifted IR (LIR) type system.
+//! It ensures that every type is reduced to a single, atomic primitive representation.
 //!
 //! ## Core Logic
-//! The normalization process handles two main scenarios to produce a flat type structure:
+//! The normalization process handles two main cases to produce a uniform type structure:
 //!
-//! 1. **ADL Resolution**: Identifies complex `either` types (unions) and collapses them
-//!    into unique primitive identifiers managed by the [`TypeRegistry`].
-//! 2. **STRIPS Rooting**: Detects empty type definitions (common in STRIPS or untyped PDDL)
-//!    and maps them to the global [`ROOT_TYPE_ID`], ensuring every object has a valid parent.
+//! 1. **ADL Resolution**: Identifies union (`either`) types and resolves their members
+//!    into a unique atomic [`TypeId`] managed by the [`TypeRegistry`].
+//! 2. **STRIPS Rooting**: Detects root/untyped definitions (empty members) and maps them
+//!    to [`ROOT_TYPE_ID`], ensuring every entity has a valid root type.
 //!
-//! This ensures that downstream components, like the Grounder, can operate on a uniform
-//! space of atomic [`TypeId`]s without handling logical unions or missing types.
+//! This ensures that downstream components, such as the Grounder, can operate on a uniform
+//! space of atomic [`TypeId`]s without handling logical unions or unrooted types.
 
 use crate::aiplan4rust::compiler::lir::normalization::error::NormalizationError;
-use crate::aiplan4rust::compiler::lir::normalization::typing::problem::ROOT_TYPE_ID;
 use crate::aiplan4rust::compiler::lir::normalization::typing::TypeRegistry;
+use crate::aiplan4rust::compiler::lir::problem::problem::ROOT_TYPE_ID;
 use crate::aiplan4rust::support::lang::{Type, TypeId};
 
-/// Normalizes a type definition in-place.
+/// Normalizes a [`Type`] into an atomic primitive type.
 ///
-/// This function transforms composite or empty types into a single primitive
-/// representation.
+/// This function transforms union (`either`) or root/untyped types into a single
+/// primitive [`Type<TypeId>`] representation.
 ///
 /// # Mechanism
-/// 1. **ADL Detection**: If `.is_either()` is true, the [`TypeRegistry`] resolves the
-///    members into a unique, often anonymous, atomic [`TypeId`].
-/// 2. **Root Detection**: If `.is_root()` is true (empty members), the type is
-///    explicitly set to [`ROOT_TYPE_ID`] (the PDDL `object` type).
-/// 3. **Idempotency**: If the type is already primitive and not the root, it
-///    remains unchanged.
+/// 1. **ADL Resolution**: If `ty.is_either()` is true, the [`TypeRegistry`] resolves
+///    the type members into a single atomic [`TypeId`].
+/// 2. **Root Resolution**: If `ty.is_root()` is true (empty members), the type is
+///    mapped to [`ROOT_TYPE_ID`].
+/// 3. **Idempotency**: If the type is already a primitive type, it is cloned as-is.
 ///
-/// # Parameters
-/// * `ty` - A mutable reference to the [`Type`] to be normalized.
-/// * `registry` - The [`TypeRegistry`] used to unify signatures and manage
-///   the allocation of new atomic type IDs.
+/// # Arguments
+/// * `ty` - The [`Type`] to normalize.
+/// * `registry` - The [`TypeRegistry`] used to resolve composite union types and
+///   allocate atomic type IDs.
 ///
 /// # Returns
-/// * `Ok(())` if the type was successfully normalized.
-/// * `Err(LirError)` if an error occurs during type resolution.
+/// * `Ok(Type<TypeId>)` - The normalized primitive type.
+/// * `Err(NormalizationError)` - If an error occurs during type normalization.
 pub fn normalize(
     ty: &Type<TypeId>,
     registry: &mut TypeRegistry,
 ) -> Result<Type<TypeId>, NormalizationError> {
     if ty.is_either() {
-        // ADL Case: On résout l'union en un TypeId unique et atomique
+        // ADL case: resolve the union into a single atomic TypeId.
         let target_id = registry.resolve(ty.members());
         Ok(Type::primitive(target_id))
     } else if ty.is_root() {
-        // STRIPS Case: Pas de type, on force vers ROOT_TYPE_ID
+        // Root/STRIPS case: map empty/root type to ROOT_TYPE_ID.
         Ok(Type::primitive(ROOT_TYPE_ID))
     } else {
-        // Primitive Case: Déjà propre, on clone/renvoie tel quel
+        // Primitive case: already normalized, clone as-is.
         Ok(ty.clone())
     }
 }

@@ -31,6 +31,7 @@ use crate::aiplan4rust::compiler::lir::normalization::typing::{
 };
 use crate::aiplan4rust::compiler::lir::normalization::NormalizationError;
 use crate::aiplan4rust::compiler::lir::problem::LiftedProblem;
+use crate::aiplan4rust::compiler::lir::problem::{ROOT_TYPE_ID, ROOT_TYPE_NAME};
 use crate::aiplan4rust::support::lang::{Type, TypeId, TypedSymbol};
 
 /// Prefix used for the generation of unified anonymous type symbols.
@@ -38,43 +39,29 @@ const ANONYMOUS_PREFIX: &str = "anonymous_either";
 /// Separator used between member names in anonymous type symbols.
 const ANONYMOUS_SEP: &str = "_";
 
-/// The reserved name for the root of all types in PDDL.
-pub const ROOT_TYPE_NAME: &str = "object";
-
-/// The fixed identifier for the root type.
-/// Using 0 is optimal for bitsets and array indexing in the grounder.
-pub const ROOT_TYPE_ID: TypeId = TypeId::new(0);
-
 /// Normalizes the problem's type hierarchy by resolving composite `either` types
-/// into stable, unified atomic identifiers.
+/// and root/untyped definitions into stable, unified atomic [`TypeId`]s.
 ///
-/// This transformation is a mandatory prerequisite for the Grounding phase. It
-/// eliminates overlapping type definitions by ensuring that every variable,
-/// object, and formula in the problem refers to a single, canonical atomic
-/// [`TypeId`] representing a unique set of primitive leaf types.
+/// This transformation is a prerequisite for the grounding phase. It eliminates
+/// overlapping type definitions by ensuring that every variable, object, skeleton,
+/// and expression in the problem refers to a single canonical atomic [`TypeId`].
 ///
-/// # Parameters
-/// * `problem` - A mutable reference to the [`LiftedProblem`] to be transformed.
+/// # Arguments
+/// * `problem` - A mutable reference to the [`LiftedProblem`] to be normalized.
+/// * `store` - A mutable reference to the [`ExprStore`] containing expressions and typed lists.
+/// * `pad` - A mutable reference to a reusable [`Scratchpad`] for expression traversal.
 ///
 /// # Returns
-/// * `Ok(())` if the normalization and remapping process completed successfully.
-/// * `Err(LirError)` if a type resolution fails or an internal inconsistency is detected.
+/// * `Ok(())` if type normalization completed successfully.
+/// * `Err(NormalizationError)` if type resolution or registration fails.
 ///
-/// # Implementation Details
-/// The process follows a high-performance pipeline designed to minimize memory
-/// overhead and ensure structural consistency:
-///
-/// 1. **Discovery & Resolution**: Traverses the entire problem structure to identify
-///    all unique type signatures. The [`TypeRegistry`] unifies identical combinations
-///    into single "Pivot" IDs.
-/// 2. **Expression Propagation**: Updates all logical formulas, actions, and HTN
-///    components to use the new atomic IDs (DFS-based, non-recursive).
-/// 3. **Pivot Materialization**: For every newly discovered type signature,
-///    injects a formal anonymous type definition and its corresponding symbol
-///    into the problem's registries.
-///
-/// This implementation utilizes reusable buffers ([`Vec`] for tree walking and
-/// [`String`] for symbol generation) to minimize heap allocations.
+/// # Pipeline
+/// 1. **Root Initialization**: Ensures a root type exists at [`ROOT_TYPE_ID`] when
+///    no type definitions are present yet.
+/// 2. **Discovery & Propagation**: Traverses problem components and resolves
+///    composite type signatures into unified IDs via [`TypeRegistry`].
+/// 3. **Materialization**: Materializes newly discovered union types into formal
+///    anonymous type symbols and definitions within `problem`.
 pub fn normalize(
     problem: &mut LiftedProblem,
     store: &mut ExprStore,
@@ -108,78 +95,75 @@ pub fn normalize(
     Ok(())
 }
 
-/// Materializes the root 'object' type at [`ROOT_TYPE_ID`] (0).
+/// Materializes the root type at [`ROOT_TYPE_ID`] (`0`).
 ///
 /// This is the first operation called at the beginning of the normalization pass.
-/// It ensures that even in STRIPS-style domains (where no explicit types are
-/// defined), there is a valid, atomic type available for all objects and
+/// It ensures that even in STRIPS-style or untyped domains (where no explicit
+/// types are declared), there is a valid root type available for objects and
 /// variables to reference.
 ///
 /// # Mechanism
-/// 1. **Interning**: The literal string "object" is interned to get a unique symbol ID.
-/// 2. **Registration**: The symbol is added to the problem's type registry.
-/// 3. **Definiton**: A [`Type::root()`] definition is associated with this ID.
+/// 1. **Interning**: Interns [`ROOT_TYPE_NAME`] to obtain a unique [`SymbolId`].
+/// 2. **Registration**: Registers the symbol in the problem's type symbols.
+/// 3. **Definition**: Registers a [`Type::root()`] definition associated with the
+///    resulting [`TypeId`].
 ///
 /// # Safety and Invariants
 /// * **Order Dependence**: This function **must** be called before any other types
-///   are registered to guarantee that the root type receives `TypeId(0)`.
-/// * **Synchronization**: Uses a `debug_assert_eq!` to catch any desynchronization
-///   between the symbol registration and the expected global [`ROOT_TYPE_ID`].
+///   are registered so that the root type receives [`ROOT_TYPE_ID`] (`0`).
+/// * **Synchronization**: Uses a `debug_assert_eq!` to catch any mismatch
+///   between the registered identifier and [`ROOT_TYPE_ID`].
 ///
-/// # Parameters
+/// # Arguments
 /// * `problem` - A mutable reference to the [`LiftedProblem`] being initialized.
 ///
 /// # Returns
-/// * `Ok(TypeId)` containing the identifier for the root type (always 0).
-/// * `Err(LirError)` if the type definition could not be registered.
+/// * `Ok(TypeId)` - The identifier of the root type (`ROOT_TYPE_ID`).
+/// * `Err(NormalizationError)` - If the root type definition cannot be added.
 fn create_root_type(problem: &mut LiftedProblem) -> Result<TypeId, NormalizationError> {
-    // 1. Intern the "object" string
-    // This provides a consistent symbol name for the root of the hierarchy.
+    // 1. Intern the root sentinel name to obtain a canonical SymbolId.
     let name_id = problem
         .interner_mut()
         .intern_symbol(ROOT_TYPE_NAME.to_string());
 
-    // 2. Register the symbol in the problem
-    // In a clean LIR state, the first type added must be ID 0.
+    // 2. Register the root type symbol; in a clean LIR state, it gets ID 0.
     let registered_id = problem.add_type_symbol(name_id);
 
-    // Safety Check: Catch logical errors where a type was registered before 'object'.
+    // Guard against registering other types before the root sentinel.
     debug_assert_eq!(
         registered_id, ROOT_TYPE_ID,
-        "Root type 'object' desynchronized. Expected ID 0, got {:?}",
-        registered_id
+        "Root type desynchronized. Expected {:?}, got {:?}",
+        ROOT_TYPE_ID, registered_id
     );
 
-    // 3. Definition Registration
-    // The root type is the ultimate parent; in the LIR, it is defined as a
-    // Type::root() to stop recursive parent lookups.
+    // 3. Register Type::root() as the top-level sentinel definition.
     problem.add_type_defs(TypedSymbol::new(registered_id, Type::root()))?;
 
     Ok(registered_id)
 }
 
-/// Materializes a new anonymous `either` type and registers it within the problem.
+/// Materializes a new anonymous union (`either`) type and registers it in the problem.
 ///
-/// This function handles the physical creation of type symbols and their definitions.
-/// It generates a deterministic, human-readable name for the new type based on its
-/// members (e.g., `__either__airplane__truck`) and ensures the problem's internal
-/// symbol registries are updated.
+/// This function creates the symbol and type definition for a unified union type.
+/// It builds a deterministic name from the sorted member names using
+/// [`ANONYMOUS_PREFIX`] and [`ANONYMOUS_SEP`] (for example,
+/// `anonymous_either_airplane_truck`) and updates the problem's type registries.
 ///
-/// # Parameters
-/// * `problem` - A mutable reference to the [`LiftedProblem`] being transformed.
+/// # Arguments
+/// * `problem` - A mutable reference to the [`LiftedProblem`] being normalized.
 /// * `id` - The expected [`TypeId`] assigned by the [`TypeRegistry`].
-/// * `members` - The [`Type`] definition (collection of member IDs) to materialize.
-/// * `name_buffer` - A reusable [`String`] buffer used to construct the type name
-///   without repeated heap allocations.
+/// * `members` - The [`Type`] definition (member type IDs) to materialize.
+/// * `name_buffer` - A reusable [`String`] buffer used to build the generated type
+///   name without repeated allocations.
 ///
 /// # Returns
 /// * `Ok(TypeId)` - The identifier of the newly registered type.
-/// * `Err(LirError)` - If a member name cannot be resolved or registration fails.
+/// * `Err(NormalizationError)` - If a member symbol/name cannot be resolved or
+///   type registration fails.
 ///
 /// # Determinism & Performance
-/// To ensure the transformation is stable across different runs, member names are
-/// sorted alphabetically before generating the final symbol name. The use of
-/// `name_buffer` minimizes memory pressure during mass type materialization.
+/// Member names are sorted before formatting so equivalent unions always produce
+/// the same symbol name, while `name_buffer` reuses capacity across calls.
 fn create_anonymous_either_type(
     problem: &mut LiftedProblem,
     id: TypeId,
@@ -232,36 +216,30 @@ fn create_anonymous_either_type(
     Ok(registered_id)
 }
 
-/// Traverses and updates all components of the [`NewLiftedProblem`] to use unified atomic types.
+/// Traverses and updates all components of a [`LiftedProblem`] to use normalized atomic types.
 ///
-/// Once the type definitions have been analyzed and unified within the [`TypeRegistry`],
-/// this function propagates those changes throughout the entire problem hierarchy.
-/// It performs in-place mutation on every problem component to ensure that composite
-/// `either` type references are replaced by their corresponding atomic identifiers.
+/// Once composite union signatures have been mapped in [`TypeRegistry`], this function
+/// rewrites type references across all relevant structures in `problem` in-place.
 ///
 /// # Arguments
-/// * `problem` - A mutable reference to the [`NewLiftedProblem`] to be transformed.
-/// * `old` - A mutable reference to the global expression old hosting the node entries.
-/// * `registry` - A mutable reference to the [`TypeRegistry`] containing the mapping between
-///   composite signatures and their unified atomic [`TypeId`]s.
-/// * `pad` - An external, reusable [`Scratchpad`] memory arena tracking traversal states and cache buffers.
+/// * `problem` - A mutable reference to the [`LiftedProblem`] being normalized.
+/// * `store` - A mutable reference to the [`ExprStore`] holding expressions and typed lists.
+/// * `registry` - A mutable reference to the [`TypeRegistry`] mapping type signatures to
+///   atomic [`TypeId`]s.
+/// * `pad` - A mutable reference to a reusable [`Scratchpad`] used during expression traversal.
 ///
 /// # Returns
-/// * `Ok(())` if the entire problem was successfully remapped.
-/// * `Err(NormalizationError)` if a type reference in any component fails to resolve within the registry.
+/// * `Ok(())` if all problem components were normalized successfully.
+/// * `Err(NormalizationError)` if normalizing any component fails.
 ///
-/// # Propagation Scope
-/// This function coordinates the "Ripple Effect" of type normalization across:
-/// 1. **Objects & Constants**: Re-typing physical entities in the problem domain.
-/// 2. **Skeletons**: Standardizing Predicate, Function, and HTN Task signatures.
-/// 3. **Global Logic**: Updating Domain/Problem constraints and Goal conditions.
-/// 4. **Operators**: Resolving types in Action/Method parameters, preconditions, and effects.
-/// 5. **HTN Structure**: Ensuring the Initial Task Network and Abstract Tasks match the domain.
-///
-/// # Implementation Detail
-/// By passing the exact same `old`, `registry`, and `pad` references down the problem tree,
-/// this function ensures absolute type consistency across the scope of all operators while
-/// guaranteeing a strict **$\mathcal{O}(1)$ dynamic allocation profile** for the entire pass.
+/// # Scope
+/// Normalizes types across:
+/// 1. **Objects & Constants**: Object and constant type annotations.
+/// 2. **Skeletons**: Predicate and function signatures.
+/// 3. **Constraints & Goal**: Domain constraints, problem constraints, and goal expressions.
+/// 4. **HTN Tasks & Initial Network**: Abstract task parameters and initial task network parameters.
+/// 5. **Axioms & Operators**: Derived predicates, primitive actions, and HTN methods.
+
 pub fn normalize_problem(
     problem: &mut LiftedProblem,
     store: &mut ExprStore,
