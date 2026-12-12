@@ -1,7 +1,7 @@
 pub mod error;
 
 pub(crate) mod context;
-mod core;
+pub(crate) mod core;
 mod encoder;
 mod engine;
 pub mod queries;

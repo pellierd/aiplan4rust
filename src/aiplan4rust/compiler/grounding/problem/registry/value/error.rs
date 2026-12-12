@@ -1,5 +1,5 @@
 use crate::aiplan4rust::error::Traceable;
-use crate::aiplan4rust::support::lang::TypeId;
+use crate::aiplan4rust::support::lang::{ObjectId, TypeId};
 use thiserror::Error;
 
 /// Errors related to the construction, validation, and querying of a [`ValueRegistry`].
@@ -15,6 +15,14 @@ pub enum ValueRegistryError {
     /// * `1`: The current capacity (number of types) of the registry.
     #[error("Type ID {0:?} is out of bounds (max: {1})")]
     TypeIdOutOfBounds(TypeId, usize),
+
+    /// The provided [`ObjectId`] does not exist in the registry.
+    ///
+    /// ### Parameters
+    /// * `0`: The [`ObjectId`] that was requested.
+    /// * `1`: The current capacity (number of objects) of the registry.
+    #[error("Object ID {0:?} is out of bounds (max: {1})")]
+    ObjectIdOutOfBounds(ObjectId, usize),
 
     /// A type was expected to be primitive (atomic) but is actually a complex union (either).
     ///
@@ -55,6 +63,14 @@ impl ValueRegistryError {
     /// * `max`: The total number of types registered.
     pub fn type_out_of_bounds(type_id: TypeId, max: usize) -> Self {
         ValueRegistryError::TypeIdOutOfBounds(type_id, max).trace()
+    }
+
+    /// Creates a traced error for an out-of-bounds [`ObjectId`].
+    ///
+    /// * `object_id`: The requested identifier.
+    /// * `max`: The total number of objects registered.
+    pub fn object_id_out_of_bounds(object_id: ObjectId, max: usize) -> Self {
+        ValueRegistryError::ObjectIdOutOfBounds(object_id, max).trace()
     }
 
     /// Creates a traced error when a type is not primitive (contains multiple members).

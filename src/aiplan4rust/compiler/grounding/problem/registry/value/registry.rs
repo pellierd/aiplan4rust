@@ -65,6 +65,13 @@ pub struct ValueRegistry {
     /// across multiple type ranges to satisfy inheritance requirements while
     /// maintaining contiguous memory access.
     unique_objects_count: usize,
+
+    /// Direct mapping from [`ObjectId`] to its declared [`TypeId`].
+    ///
+    /// Indexed by `ObjectId::as_usize()`, this vector provides $O(1)$ reverse
+    /// lookup from an object identifier to its unique type without scanning
+    /// flattened type ranges.
+    object_types: Vec<TypeId>,
 }
 
 impl ValueRegistry {
@@ -78,6 +85,7 @@ impl ValueRegistry {
             all_values: Vec::new(),
             ranges: Vec::new(),
             unique_objects_count: 0,
+            object_types: Vec::new(),
         }
     }
 
@@ -94,6 +102,7 @@ impl ValueRegistry {
             all_values: Vec::new(),
             ranges: vec![TypeRange::default(); num_types],
             unique_objects_count: 0,
+            object_types: Vec::new(),
         }
     }
 
@@ -243,12 +252,43 @@ impl ValueRegistry {
         Ok(self.ranges[idx])
     }
 
+    /// Returns the [`TypeId`] associated with a specific [`ObjectId`].
+    ///
+    /// This provides $O(1)$ reverse lookup from an object identifier to its unique
+    /// type without scanning flattened type ranges.
+    ///
+    /// # Arguments
+    ///
+    /// * `obj_id` - The unique identifier of the object to query.
+    ///
+    /// # Returns
+    ///
+    /// * `Ok(TypeId)` - The type identifier associated with the object.
+    /// * `Err(ValueRegistryError::ObjectIdOutOfBounds)` - If the provided ID exceeds
+    ///   the registry capacity.
+    ///
+    /// # Errors
+    ///
+    /// This function will return an error if `obj_id.as_usize()` is out of bounds
+    /// for `object_types`.
+    ///
+    /// # Performance
+    ///
+    /// This operation is a simple bounds-checked slice access with $O(1)$ complexity.
+    #[inline]
+    pub fn get_object_type(&self, obj_id: ObjectId) -> Result<TypeId, ValueRegistryError> {
+        let idx = obj_id.as_usize();
+        self.object_types.get(idx).copied().ok_or_else(|| {
+            ValueRegistryError::object_id_out_of_bounds(obj_id, self.object_types.len())
+        })
+    }
+
     /// Constructs a new `ValueRegistry` by processing type hierarchies and object definitions.
     ///
-    /// This associated function orchestrates the three-pass initialization of the registry:
+    /// This associated function orchestrates the initialization of the registry:
     /// 1. **Graph Extraction**: Builds a subtype adjacency list from the provided type definitions.
-    /// 2. **Object Mapping**: Distributes objects into their respective atomic types, ensuring
-    ///    no invalid union types are assigned to constants.
+    /// 2. **Object Mapping**: Distributes objects into their respective atomic types and builds
+    ///    the reverse `ObjectId -> TypeId` lookup table.
     /// 3. **Domain Flattening**: Uses a post-order traversal to propagate objects through the
     ///    inheritance hierarchy, ensuring parent types contain all objects of their subtypes.
     ///
@@ -259,7 +299,8 @@ impl ValueRegistry {
     ///
     /// # Returns
     ///
-    /// * `Ok(Self)` - A fully initialized registry with flattened domains ready for grounding.
+    /// * `Ok(Self)` - A fully initialized registry with flattened domains and reverse type
+    ///   lookups ready for grounding.
     /// * `Err(RegistryError)` - If the input is malformed (e.g., circular inheritance,
     ///   non-primitive object types, or out-of-bounds references).
     ///
@@ -267,8 +308,8 @@ impl ValueRegistry {
     ///
     /// This function will return an error if:
     /// * A cycle is detected in the type hierarchy during the flattening phase.
-    /// * An object is mapped to a non-primitive (union) type.
-    /// * A type has no members (RootType error) and cannot be resolved.
+    /// * An object references a type index out of bounds (`>= num_types`).
+    /// * The root type (`TypeId(0)`) is needed when `num_types == 0`.
     pub fn build(
         type_defs: &[TypedSymbol<TypeId, TypeId>],
         object_defs: &[TypedSymbol<ObjectId, TypeId>],
@@ -280,6 +321,44 @@ impl ValueRegistry {
 
         // Step 2: Initial distribution of raw objects to their direct types
         let direct_objects = Self::map_objects_to_types(num_types, object_defs)?;
+
+        // Build reverse mapping: ObjectId -> unique TypeId
+        let max_obj_idx = object_defs
+            .iter()
+            .map(|obj| obj.symbol().as_usize())
+            .max()
+            .map_or(0, |m| m + 1);
+        let mut object_types = vec![TypeId::from(0); max_obj_idx];
+
+        for obj_def in object_defs {
+            let obj_idx = obj_def.symbol().as_usize();
+            let type_id = match obj_def.ty().members() {
+                [single] => {
+                    let idx = single.as_usize();
+                    if idx >= num_types {
+                        return Err(ValueRegistryError::type_out_of_bounds(*single, num_types));
+                    }
+                    *single
+                }
+                [] => {
+                    if num_types == 0 {
+                        return Err(ValueRegistryError::type_out_of_bounds(
+                            TypeId::from(0),
+                            num_types,
+                        ));
+                    }
+                    TypeId::from(0)
+                }
+                [first, ..] => {
+                    let idx = first.as_usize();
+                    if idx >= num_types {
+                        return Err(ValueRegistryError::type_out_of_bounds(*first, num_types));
+                    }
+                    *first
+                }
+            };
+            object_types[obj_idx] = type_id;
+        }
 
         // Step 3: Final domain computation (Flattening via DFS)
         let mut all_values = Vec::with_capacity(object_defs.len() * 2);
@@ -302,6 +381,7 @@ impl ValueRegistry {
             all_values,
             ranges,
             unique_objects_count: object_defs.len(),
+            object_types,
         })
     }
 
@@ -692,11 +772,21 @@ impl ValueRegistry {
 
         let mut grouped: HashMap<TypeId, Vec<ObjectId>> = HashMap::new();
         let mut unique_objs = HashSet::new(); // Pour compter les objets uniques
+        let mut object_types: Vec<TypeId> = Vec::new();
         let mut max_id = 0;
 
-        // 1. Groupement initial
+        // 1. Groupement initial et remplissage du mapping direct objet -> type
         for ts in objects {
             let obj_id = ts.symbol();
+            let obj_idx = obj_id.as_usize();
+            if obj_idx >= object_types.len() {
+                object_types.resize(obj_idx + 1, TypeId::from(0));
+            }
+
+            if let Some(&first_tid) = ts.ty().members().first() {
+                object_types[obj_idx] = first_tid;
+            }
+
             unique_objs.insert(obj_id); // On enregistre l'objet
 
             for &tid in ts.ty().members() {
@@ -732,7 +822,8 @@ impl ValueRegistry {
         Self {
             all_values,
             ranges,
-            unique_objects_count: unique_object_count, // On ajoute le champ ici
+            unique_objects_count: unique_object_count,
+            object_types,
         }
     }
 }
