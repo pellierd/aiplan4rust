@@ -6,6 +6,7 @@ use std::fmt::Formatter;
 // Imports de ton projet
 use crate::aiplan4rust::compiler::syntax::{write_indent, SyntaxInternerDisplay};
 use crate::aiplan4rust::support::interner::{InternerDisplay, InternerError, SymbolInterner};
+use crate::aiplan4rust::support::BitSetIndex;
 
 // Masque sur les 60 bits de poids faible (Espace d'adressage utile)
 pub const INDEX_MASK: usize = (1 << 60) - 1;
@@ -416,5 +417,17 @@ impl SyntaxInternerDisplay for LiteralId {
         } else {
             write!(f, "<uninterned_lit:{}>", self.value)
         }
+    }
+}
+
+impl BitSetIndex for FluentId {
+    #[inline(always)]
+    fn to_bit_index(self) -> usize {
+        self.as_usize()
+    }
+
+    #[inline(always)]
+    fn from_bit_index(index: usize) -> Self {
+        Self::from(index)
     }
 }

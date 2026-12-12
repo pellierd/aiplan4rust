@@ -173,71 +173,105 @@ impl<I: BitSetIndex> BitSet<I> {
 
     /// Performs an in-place bitwise AND (`self &= other`).
     ///
+    /// Returns `Ok(true)` if at least one bit changed from `1` to `0`,
+    /// or `Ok(false)` if `self` had no bits cleared by `other`.
+    ///
     /// # Errors
     ///
     /// Returns [`BitSetError::LengthMismatch`] if `self.len != other.len`.
     #[inline]
-    pub fn and(&mut self, other: &Self) -> Result<(), BitSetError> {
+    pub fn and(&mut self, other: &Self) -> Result<bool, BitSetError> {
         self.check_same_len(other, "and")?;
         let other_words = other.words();
+        let mut changed = false;
         for (a, &b) in self.words_mut().iter_mut().zip(other_words.iter()) {
-            *a &= b;
+            let cleared = *a & !b;
+            if cleared != 0 {
+                *a &= b;
+                changed = true;
+            }
         }
-        Ok(())
+        Ok(changed)
     }
 
     /// Clears all bits in `self` whose corresponding bit is set to `1` in `other`
     /// (`self &= !other`).
     ///
+    /// Returns `Ok(true)` if at least one bit changed from `1` to `0`,
+    /// or `Ok(false)` if no bits in `self` overlapped with `other`.
+    ///
     /// # Errors
     ///
     /// Returns [`BitSetError::LengthMismatch`] if `self.len != other.len`.
     #[inline]
-    pub fn and_not(&mut self, other: &Self) -> Result<(), BitSetError> {
+    pub fn and_not(&mut self, other: &Self) -> Result<bool, BitSetError> {
         self.check_same_len(other, "and_not")?;
         let other_words = other.words();
+        let mut changed = false;
         for (a, &b) in self.words_mut().iter_mut().zip(other_words.iter()) {
-            *a &= !b;
+            let cleared = *a & b;
+            if cleared != 0 {
+                *a &= !b;
+                changed = true;
+            }
         }
-        Ok(())
+        Ok(changed)
     }
 
     /// Performs an in-place bitwise OR (`self |= other`).
     ///
+    /// Returns `Ok(true)` if at least one bit changed from `0` to `1`,
+    /// or `Ok(false)` if `self` already contained all bits set in `other`.
+    ///
     /// # Errors
     ///
     /// Returns [`BitSetError::LengthMismatch`] if `self.len != other.len`.
     #[inline]
-    pub fn or(&mut self, other: &Self) -> Result<(), BitSetError> {
+    pub fn or(&mut self, other: &Self) -> Result<bool, BitSetError> {
         self.check_same_len(other, "or")?;
         let other_words = other.words();
+        let mut changed = false;
         for (a, &b) in self.words_mut().iter_mut().zip(other_words.iter()) {
-            *a |= b;
+            let added = b & !*a;
+            if added != 0 {
+                *a |= added;
+                changed = true;
+            }
         }
-        Ok(())
+        Ok(changed)
     }
 
     /// Performs an in-place bitwise XOR (`self ^= other`).
     ///
+    /// Returns `Ok(true)` if at least one bit changed, or `Ok(false)` if
+    /// `other` had no bits set (`b == 0` across all words).
+    ///
     /// # Errors
     ///
     /// Returns [`BitSetError::LengthMismatch`] if `self.len != other.len`.
     #[inline]
-    pub fn xor(&mut self, other: &Self) -> Result<(), BitSetError> {
+    pub fn xor(&mut self, other: &Self) -> Result<bool, BitSetError> {
         self.check_same_len(other, "xor")?;
         let other_words = other.words();
+        let mut changed = false;
         for (a, &b) in self.words_mut().iter_mut().zip(other_words.iter()) {
-            *a ^= b;
+            if b != 0 {
+                *a ^= b;
+                changed = true;
+            }
         }
-        Ok(())
+        Ok(changed)
     }
 
     /// Performs an in-place bitwise NOT (`self = !self`) within `0..self.len`.
+    ///
+    /// Returns `true` if `self.len() > 0` (at least one bit was inverted),
+    /// or `false` if the bitset is empty.
     #[inline]
-    pub fn not(&mut self) {
+    pub fn not(&mut self) -> bool {
         let len = self.len();
         if len == 0 {
-            return;
+            return false;
         }
         let rem = len & WORD_MASK;
         let last_idx = self.words().len().saturating_sub(1);
@@ -247,6 +281,7 @@ impl<I: BitSetIndex> BitSet<I> {
                 *word &= (1u64 << rem) - 1;
             }
         }
+        true
     }
 
     /// Sets all bits in `0..self.len` to `value` (`true` for `1`, `false` for `0`).
@@ -460,6 +495,22 @@ impl<I: BitSetIndex + fmt::Display> fmt::Display for BitSet<I> {
             first = false;
         }
         write!(f, "}}")
+    }
+}
+
+impl<I: BitSetIndex> PartialOrd for BitSet<I> {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<I: BitSetIndex> Ord for BitSet<I> {
+    #[inline]
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.words
+            .cmp(&other.words)
+            .then_with(|| self.len.cmp(&other.len))
     }
 }
 
