@@ -213,6 +213,7 @@ mod tests {
     use crate::aiplan4rust::compiler::grounding::problem::registry::value::ValueRegistry;
     use crate::aiplan4rust::compiler::lir::problem::LiftedProblem;
     use crate::analysis::inertia::table::InertiaTable;
+    use crate::analysis::reachability::datalog;
     use crate::analysis::reachability::datalog::core::atom::AtomArgs;
     use rustc_hash::FxHashMap;
 
@@ -221,19 +222,18 @@ mod tests {
     /// # Returns
     /// A preconfigured `DatalogEngine` instance with default thresholds and empty stores.
     fn create_mock_engine<'a>() -> DatalogEngine<'a> {
-        let problem_ref = Box::leak(Box::new(LiftedProblem::default()));
         let registry_ref = Box::leak(Box::new(ValueRegistry::default()));
         let table_ref = Box::leak(Box::new(InertiaTable::empty()));
         let neg_ref = Box::leak(Box::new(Vec::new()));
 
         DatalogEngine {
-            problem: problem_ref,
+            problem: LiftedProblem::default(),
             value_registry: registry_ref,
             inertia_table: table_ref,
             negated_predicates: neg_ref,
             db: Database::new(),
             rules: Vec::new(),
-            current_env: [None; crate::analysis::reachability::datalog::engine::MAX_VARS],
+            current_env: [None; datalog::engine::MAX_VARS],
             trailing_indices: Vec::new(),
             discovered_facts: Vec::new(),
             head_buffer: Vec::new(),

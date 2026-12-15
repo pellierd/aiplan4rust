@@ -3,11 +3,14 @@ use crate::aiplan4rust::compiler::grounding::analysis::inertia::table::InertiaTa
 use crate::aiplan4rust::compiler::grounding::error::GroundingError;
 use crate::aiplan4rust::compiler::grounding::passes::{pnf, qnf};
 use crate::aiplan4rust::compiler::grounding::problem::registry::value::ValueRegistry;
-use crate::aiplan4rust::compiler::grounding::problem::Problem;
-use crate::aiplan4rust::compiler::grounding::{config, GroundingResult};
+use crate::aiplan4rust::compiler::grounding::problem::{Action, Condition, Fluent};
+use crate::aiplan4rust::compiler::grounding::translator::{translator, TupleRef};
+use crate::aiplan4rust::compiler::grounding::{config, GroundingResult, Problem};
 use crate::aiplan4rust::compiler::lir::expr::Expr;
-use crate::aiplan4rust::compiler::lir::problem::LiftedProblem;
-use crate::DiagnosticManager;
+use crate::aiplan4rust::compiler::lir::problem::{LiftedProblem, SymbolRegistry};
+use crate::aiplan4rust::support::interner::SymbolInterner;
+use crate::aiplan4rust::support::lang::{AtomSkeletonId, Id};
+use crate::{DatalogEngine, DiagnosticManager};
 
 /// The `Grounder` is responsible for converting a lifted planning problem
 /// into a fully grounded problem, instantiating all types, objects, predicates,
@@ -105,39 +108,42 @@ impl Grounder {
         let action_len = lifted_problem.action_defs().len();
 
         // 7.REACHABILITY(DATALOG) & TRANSLATION
-        /*let mut datalog =
-            DatalogEngine::encode(&mut lifted_problem, &registry, &table, &negated_atoms)?;
+        let mut datalog = DatalogEngine::encode(lifted_problem, &registry, &table, &negated_atoms)?;
         datalog.run();
 
         let reachable_fluents = datalog.get_reachable_fluents();
         let reachable_actions = datalog.get_reachable_actions();
-
-        // TODO: remplace par la table/tranche des règles Datalog indexées par `ActionDefId`
-        // exposée par ton moteur / encodage Datalog.
-        let rules_by_def: Vec<&Rule> = datalog.get_rules_by_action_def(action_len)?;
 
         let mut fluent_lookup: rustc_hash::FxHashMap<TupleRef<'_, AtomSkeletonId>, _> =
             rustc_hash::FxHashMap::default();
 
         let fluents = translator::translate_fluents(
             reachable_fluents.as_slice(),
-            lifted_problem.predicate_defs(),
+            &datalog,
             &mut fluent_lookup,
         )?;
 
-        let actions = translator::translate_actions(
-            reachable_actions.as_slice(),
-            &rules_by_def,
-            &fluent_lookup,
-        )?;
+        let lifted_problem = datalog.problem();
+        println!("--- FLUENTS EXTRAITS ({}) ---", fluents.len());
+        for (idx, fluent) in fluents.iter().enumerate() {
+            println!("[{idx}] {}", format_fluent(fluent, lifted_problem));
+        }
+
+        let actions =
+            translator::translate_actions(reachable_actions.as_slice(), &datalog, &fluent_lookup)?;
 
         println!("--- ACTIONS EXTRAITES ({}) ---", actions.len());
         for (idx, action) in actions.iter().enumerate() {
-            println!("[{idx}] {:?}", action);
-        }*/
+            println!(
+                "[{}] {} — pre: {}",
+                idx,
+                format_action(action, lifted_problem),
+                format_condition(action.precondition(), &fluents, lifted_problem), // adapter selon le getter de précondition sur Action
+            );
+        }
 
         // selon son API réelle (constructeur ou setters dédiés).
-        let problem = Problem::from(lifted_problem);
+        let problem = Problem::from(datalog.problem().clone());
 
         Ok(GroundingResult::success(
             problem,
@@ -169,4 +175,87 @@ impl Grounder {
         self.diagnostic_manager = diagnostic_manager;
         self.ground(lifted_problem)
     }
+}
+
+fn format_fluent(fluent: &Fluent, problem: &LiftedProblem) -> String {
+    let interner = problem.interner();
+
+    let pred_name = problem
+        .predicate_symbols()
+        .get_ident(fluent.symbol())
+        .and_then(|sym_id| interner.try_resolve_symbol(*sym_id).ok())
+        .unwrap_or("?");
+
+    let args: Vec<&str> = fluent
+        .parameters()
+        .iter()
+        .filter_map(|obj_id| {
+            problem
+                .object_symbols()
+                .get_ident(*obj_id)
+                .and_then(|sym_id| interner.try_resolve_symbol(*sym_id).ok())
+        })
+        .collect();
+
+    if args.is_empty() {
+        format!("({pred_name})")
+    } else {
+        format!("({pred_name} {})", args.join(" "))
+    }
+}
+
+fn format_condition(cond: &Condition, fluents: &[Fluent], problem: &LiftedProblem) -> String {
+    let mut parts: Vec<String> = Vec::new();
+
+    for fluent_id in cond.positive().iter().ones() {
+        // à adapter selon l'itérateur de BitSet / Condition
+        if let Some(f) = fluents.get(fluent_id.as_usize()) {
+            parts.push(format_fluent(f, problem));
+        }
+    }
+
+    for fluent_id in cond.negative().iter().ones() {
+        if let Some(f) = fluents.get(fluent_id.as_usize()) {
+            parts.push(format!("(not {})", format_fluent(f, problem)));
+        }
+    }
+
+    if parts.is_empty() {
+        "()".to_string()
+    } else {
+        format!("(and {})", parts.join(" "))
+    }
+}
+
+fn format_action(action: &Action, problem: &LiftedProblem) -> String {
+    let interner = problem.interner();
+
+    let action_name = resolve_symbol(
+        action.name(),
+        problem.action_symbols(), // à adapter si le getter a un autre nom
+        interner,
+    );
+
+    let args: Vec<&str> = action
+        .parameters()
+        .iter()
+        .map(|&obj_id| resolve_symbol(obj_id, problem.object_symbols(), interner))
+        .collect();
+
+    if args.is_empty() {
+        format!("({action_name})")
+    } else {
+        format!("({action_name} {})", args.join(" "))
+    }
+}
+
+fn resolve_symbol<'a, ID: Id>(
+    id: ID,
+    registry: &SymbolRegistry<ID>,
+    interner: &'a SymbolInterner,
+) -> &'a str {
+    registry
+        .get_ident(id)
+        .and_then(|sym_id| interner.try_resolve_symbol(*sym_id).ok())
+        .unwrap_or("?")
 }

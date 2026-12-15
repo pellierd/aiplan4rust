@@ -1,6 +1,9 @@
 use crate::aiplan4rust::compiler::grounding::problem::ProblemError;
 use crate::aiplan4rust::error::Traceable;
-use crate::aiplan4rust::support::lang::{ActionDefId, AtomSkeletonId, FluentId, VariableId};
+use crate::aiplan4rust::support::lang::{
+    ActionDefId, AtomSkeletonId, FluentId, ObjectId, VariableId,
+};
+use smallvec::SmallVec;
 use thiserror::Error;
 
 /// Errors related to translating reachable tuples into grounded problem entities.
@@ -42,6 +45,14 @@ pub enum TranslatorError {
     /// * `1`: The duplicate [`FluentId`] encountered later.
     #[error("Duplicate fluent: existing {0:?} collided with {1:?}")]
     DuplicateFluent(FluentId, FluentId),
+
+    /// No grounded fluent was found in the lookup table for the given atom symbol and arguments.
+    ///
+    /// ### Parameters
+    /// * `0`: The [`AtomSkeletonId`] of the precondition atom.
+    /// * `1`: The grounded [`ObjectId`] arguments associated with the lookup key.
+    #[error("Fluent not found for skeleton {0:?} with arguments {1:?}")]
+    FluentNotFound(AtomSkeletonId, SmallVec<[ObjectId; 8]>),
 }
 
 impl TranslatorError {
@@ -73,6 +84,14 @@ impl TranslatorError {
     /// * `duplicate_id`: The conflicting [`FluentId`] encountered during insertion.
     pub fn duplicate_fluent(existing_id: FluentId, duplicate_id: FluentId) -> Self {
         Self::DuplicateFluent(existing_id, duplicate_id).trace()
+    }
+
+    /// Creates a traced error when a grounded fluent is missing from the lookup table.
+    ///
+    /// * `skeleton_id`: The [`AtomSkeletonId`] of the lookup key.
+    /// * `arguments`: The grounded [`ObjectId`] arguments of the lookup key.
+    pub fn fluent_not_found(skeleton_id: AtomSkeletonId, arguments: &[ObjectId]) -> Self {
+        Self::FluentNotFound(skeleton_id, SmallVec::from_slice(arguments)).trace()
     }
 }
 

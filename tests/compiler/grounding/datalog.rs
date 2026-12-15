@@ -184,33 +184,27 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
             }
         };
 
-        let mut datalog = match DatalogEngine::encode(
-            &mut lifted_problem,
-            &registry,
-            &table,
-            &negated_predicates,
-        ) {
-            Ok(engine_configured) => engine_configured,
-            Err(e) => {
-                println!("\x1b[1;31mFAILED (Datalog Load)\x1b[0m");
-                eprintln!("    Error: {}", e);
-                success = false;
-                continue;
-            }
-        };
+        let mut datalog =
+            match DatalogEngine::encode(lifted_problem, &registry, &table, &negated_predicates) {
+                Ok(engine_configured) => engine_configured,
+                Err(e) => {
+                    println!("\x1b[1;31mFAILED (Datalog Load)\x1b[0m");
+                    eprintln!("    Error: {}", e);
+                    success = false;
+                    continue;
+                }
+            };
 
         datalog.run();
 
         let reachable_tuples: Vec<_> = datalog.get_reachable_fluents().iter().cloned().collect();
         let raw_actions: Vec<_> = datalog.get_reachable_actions().iter().cloned().collect();
 
-        drop(datalog);
-
-        LirRenderContext::with_store(&lifted_problem, lifted_problem.store());
+        LirRenderContext::with_store(datalog.problem(), datalog.problem().store());
 
         let mut actual_fluent_set = HashSet::new();
         for tuple in reachable_tuples {
-            let rendered_fact = render(&tuple, &lifted_problem);
+            let rendered_fact = render(&tuple, datalog.problem());
             actual_fluent_set.insert(rendered_fact.to_lowercase());
         }
 
@@ -219,7 +213,7 @@ pub fn test_datalog_cardinality(domain_dir: &Path) -> bool {
             let rendered_action =
                 aiplan4rust::analysis::reachability::datalog::renderers::action::render(
                     &action_tuple,
-                    &lifted_problem,
+                    datalog.problem(),
                 );
             actual_action_set.insert(rendered_action.to_lowercase());
         }

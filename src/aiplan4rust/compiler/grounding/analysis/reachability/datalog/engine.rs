@@ -42,7 +42,7 @@ pub const MAX_VARS: usize = 64;
 /// and fixed-point saturation process for PDDL planning problems.
 pub struct DatalogEngine<'a> {
     /// Mutable reference to the lifted planning problem being processed.
-    pub(crate) problem: &'a mut LiftedProblem,
+    pub(crate) problem: LiftedProblem,
 
     /// Registry mapping constants, objects, and values to unique internal identifiers.
     pub(crate) value_registry: &'a ValueRegistry,
@@ -143,7 +143,7 @@ impl<'a> DatalogEngine<'a> {
     /// * Time complexity: Proportional to the size of the problem domain, number of actions, and initial expression tree complexity.
     /// * Space complexity: Proportional to the number of generated rules, auxiliary definitions, and total facts inserted into the database.
     pub fn encode(
-        problem: &'a mut LiftedProblem,
+        mut problem: LiftedProblem,
         value_registry: &'a ValueRegistry,
         inertia_table: &'a InertiaTable,
         negated_predicates: &'a Vec<AtomSkeletonId>,
@@ -283,6 +283,14 @@ impl<'a> DatalogEngine<'a> {
         engine.dump_rules();
 
         Ok(engine)
+    }
+
+    /// Returns a shared reference to the lifted planning problem owned by the engine.
+    ///
+    /// # Returns
+    /// * `&LiftedProblem` - Reference to the underlying lifted problem.
+    pub fn problem(&self) -> &LiftedProblem {
+        &self.problem
     }
 
     /// Executes the multi-stratum Datalog fixed-point saturation process.
@@ -450,7 +458,7 @@ impl<'a> DatalogEngine<'a> {
     /// * Space complexity: $O(1)$
     fn render_context(&self) -> DatalogRenderContext {
         DatalogRenderContext::new(
-            self.problem,
+            &self.problem,
             &self.type_to_skeleton,
             self.fluence_threshold,
             self.action_base_id,
@@ -482,13 +490,12 @@ pub(crate) mod test_utils {
     /// * Time complexity: $O(1)$
     /// * Space complexity: $O(1)$ (with heap-allocated leaked references designed for tests)
     pub fn create_segmented_engine<'a>() -> DatalogEngine<'a> {
-        let problem_ref = Box::leak(Box::new(LiftedProblem::default()));
         let registry_ref = Box::leak(Box::new(ValueRegistry::default()));
         let table_ref = Box::leak(Box::new(InertiaTable::empty()));
         let neg_ref = Box::leak(Box::new(Vec::new()));
 
         DatalogEngine {
-            problem: problem_ref,
+            problem: LiftedProblem::default(),
             value_registry: registry_ref,
             inertia_table: table_ref,
             negated_predicates: neg_ref,
