@@ -3,6 +3,7 @@ use crate::aiplan4rust::compiler::grounding::analysis::reachability::datalog::er
 use crate::aiplan4rust::compiler::grounding::binding::iter::BindingsIteratorError;
 use crate::aiplan4rust::compiler::grounding::binding::BindingError;
 use crate::aiplan4rust::compiler::grounding::problem::registry::value::error::ValueRegistryError;
+use crate::aiplan4rust::compiler::grounding::translator::TranslatorError;
 use crate::aiplan4rust::compiler::lir::expr::builder::ExprBuilderError;
 use crate::aiplan4rust::compiler::lir::expr::error::StorerError;
 use crate::aiplan4rust::compiler::lir::expr::ops::error::ExprOpError;
@@ -19,6 +20,9 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum GroundingError {
+    #[error(transparent)]
+    TranslatorError(#[from] TranslatorError),
+
     #[error(transparent)]
     StorerError(#[from] StorerError),
 

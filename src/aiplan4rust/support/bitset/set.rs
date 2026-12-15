@@ -25,10 +25,28 @@ pub struct BitSet<I: BitSetIndex> {
     _marker: PhantomData<fn() -> I>,
 }
 
+impl<I: BitSetIndex> Default for BitSet<I> {
+    /// Creates an empty bitset with zero bit capacity (`0..0`) and no heap allocation.
+    #[inline]
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<I: BitSetIndex> BitSet<I> {
     /// Creates an empty bitset with capacity for bit indices in `0..len`.
     #[inline]
-    pub fn new(len: usize) -> Self {
+    pub fn new() -> Self {
+        Self {
+            words: Vec::new(),
+            len: 0,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Creates an empty bitset with capacity for bit indices in `0..len`.
+    #[inline]
+    pub fn with_capacity(len: usize) -> Self {
         Self {
             words: vec![0; (len + WORD_MASK) >> WORD_SHIFT],
             len,
@@ -418,7 +436,7 @@ impl<I: BitSetIndex> BitSet<I> {
         }
 
         let out_len = end - start;
-        let mut result = Self::new(out_len);
+        let mut result = Self::with_capacity(out_len);
         if out_len == 0 {
             return Ok(result);
         }
@@ -549,7 +567,7 @@ mod tests {
     /// and out-of-bounds `contains(TestIdx(130)) == false`.
     #[test]
     fn test_basic_bit_operations_and_last_one() {
-        let mut bs = BitSet::<TestIdx>::new(130);
+        let mut bs = BitSet::<TestIdx>::with_capacity(130);
         assert!(bs.is_empty());
         assert_eq!(bs.len(), 130);
         assert_eq!(bs.count_ones(), 0);
@@ -585,8 +603,8 @@ mod tests {
     /// `intersects` succeed, and `ones()`/`zeros()` yield empty sequences.
     #[test]
     fn test_zero_length_bitset() {
-        let mut a = BitSet::<TestIdx>::new(0);
-        let mut b = BitSet::<TestIdx>::new(0);
+        let mut a = BitSet::<TestIdx>::new();
+        let mut b = BitSet::<TestIdx>::new();
 
         assert!(a.is_empty());
         assert_eq!(a.count_ones(), 0);
@@ -618,8 +636,8 @@ mod tests {
     /// in `0..70` set.
     #[test]
     fn test_bitwise_algebra_and_not_padding() {
-        let mut a = BitSet::<TestIdx>::new(70);
-        let mut b = BitSet::<TestIdx>::new(70);
+        let mut a = BitSet::<TestIdx>::with_capacity(70);
+        let mut b = BitSet::<TestIdx>::with_capacity(70);
 
         for idx in [1, 2, 64, 69] {
             a.set(TestIdx(idx)).unwrap();
@@ -651,7 +669,7 @@ mod tests {
         let diff_ones: Vec<usize> = diff_set.iter().ones().map(|i| i.0).collect();
         assert_eq!(diff_ones, vec![1, 69]);
 
-        let mut inv_set = BitSet::<TestIdx>::new(70);
+        let mut inv_set = BitSet::<TestIdx>::with_capacity(70);
         inv_set.set(TestIdx(0)).unwrap();
         inv_set.not();
         assert_eq!(inv_set.count_ones(), 69);
@@ -671,7 +689,7 @@ mod tests {
     /// each range operation, with no bits leaked outside `0..140`.
     #[test]
     fn test_range_fill_and_flip_operations() {
-        let mut bs = BitSet::<TestIdx>::new(140);
+        let mut bs = BitSet::<TestIdx>::with_capacity(140);
 
         bs.fill(true, 10, 20).unwrap();
         assert_eq!(bs.count_ones(), 10);
@@ -708,7 +726,7 @@ mod tests {
     /// bit indices shifted relative to `start`.
     #[test]
     fn test_slice_range_aligned_and_unaligned() {
-        let mut bs = BitSet::<TestIdx>::new(150);
+        let mut bs = BitSet::<TestIdx>::with_capacity(150);
         for idx in [5, 64, 66, 129, 135] {
             bs.set(TestIdx(idx)).unwrap();
         }
@@ -738,7 +756,7 @@ mod tests {
     /// indices in `2..66` (`64` items) and stops strictly before `67`.
     #[test]
     fn test_iter_ones_and_zeros_non_multiple_of_64() {
-        let mut bs = BitSet::<TestIdx>::new(67);
+        let mut bs = BitSet::<TestIdx>::with_capacity(67);
         bs.set(TestIdx(0)).unwrap();
         bs.set(TestIdx(1)).unwrap();
         bs.set(TestIdx(66)).unwrap();
@@ -767,8 +785,8 @@ mod tests {
     /// are returned respectively.
     #[test]
     fn test_error_variants() {
-        let mut a = BitSet::<TestIdx>::new(10);
-        let b = BitSet::<TestIdx>::new(12);
+        let mut a = BitSet::<TestIdx>::with_capacity(10);
+        let b = BitSet::<TestIdx>::with_capacity(12);
 
         let err_idx = a.set(TestIdx(10)).unwrap_err();
         assert!(matches!(err_idx, BitSetError::IndexOutOfBounds { .. }));
@@ -808,7 +826,7 @@ mod tests {
     /// and `last_one()` is `Some(TestIdx(15))`.
     #[test]
     fn test_single_word_range_operations() {
-        let mut bs = BitSet::<TestIdx>::new(64);
+        let mut bs = BitSet::<TestIdx>::with_capacity(64);
 
         bs.fill(true, 4, 12).unwrap();
         assert_eq!(bs.count_ones(), 8);
@@ -834,7 +852,7 @@ mod tests {
     /// and `4`.
     #[test]
     fn test_slice_range_at_source_end() {
-        let mut bs = BitSet::<TestIdx>::new(70);
+        let mut bs = BitSet::<TestIdx>::with_capacity(70);
         bs.set(TestIdx(65)).unwrap();
         bs.set(TestIdx(69)).unwrap();
 
@@ -855,9 +873,9 @@ mod tests {
     /// `sub.intersects(&disjoint) == false`.
     #[test]
     fn test_subset_and_intersects_cases() {
-        let mut sub = BitSet::<TestIdx>::new(64);
-        let mut sup = BitSet::<TestIdx>::new(64);
-        let mut disjoint = BitSet::<TestIdx>::new(64);
+        let mut sub = BitSet::<TestIdx>::with_capacity(64);
+        let mut sup = BitSet::<TestIdx>::with_capacity(64);
+        let mut disjoint = BitSet::<TestIdx>::with_capacity(64);
 
         sub.set(TestIdx(2)).unwrap();
         sub.set(TestIdx(10)).unwrap();
@@ -885,7 +903,7 @@ mod tests {
     /// Expected output: `"{}"`, `"{id(3)}"`, and `"{id(3), id(7)}"`.
     #[test]
     fn test_display_formatting() {
-        let mut bs = BitSet::<TestIdx>::new(16);
+        let mut bs = BitSet::<TestIdx>::with_capacity(16);
         assert_eq!(format!("{bs}"), "{}");
 
         bs.set(TestIdx(3)).unwrap();
@@ -906,8 +924,8 @@ mod tests {
     /// and `BitSetError::LengthMismatch` for mismatched binary operations.
     #[test]
     fn test_remaining_error_cases() {
-        let mut a = BitSet::<TestIdx>::new(8);
-        let b = BitSet::<TestIdx>::new(12);
+        let mut a = BitSet::<TestIdx>::with_capacity(8);
+        let b = BitSet::<TestIdx>::with_capacity(12);
 
         assert!(matches!(
             a.clear_range(5, 9).unwrap_err(),
@@ -952,7 +970,7 @@ mod tests {
     /// and only bit `3` remains set.
     #[test]
     fn test_empty_range_fill_and_flip_noop() {
-        let mut bs = BitSet::<TestIdx>::new(32);
+        let mut bs = BitSet::<TestIdx>::with_capacity(32);
         bs.set(TestIdx(3)).unwrap();
 
         assert!(bs.fill(true, 10, 10).is_ok());
@@ -973,7 +991,7 @@ mod tests {
     /// `0..65` is set.
     #[test]
     fn test_last_one_ignores_bits_at_or_above_len() {
-        let mut bs = BitSet::<TestIdx>::new(65);
+        let mut bs = BitSet::<TestIdx>::with_capacity(65);
         bs.words_mut()[1] = 1u64 << 10;
 
         assert_eq!(bs.last_one(), None);
@@ -990,7 +1008,7 @@ mod tests {
     /// after clearing bit `12`, and `sliced == sliced_eq` with active bit `6`.
     #[test]
     fn test_clone_and_partial_eq_on_mutated_and_sliced() {
-        let mut original = BitSet::<TestIdx>::new(80);
+        let mut original = BitSet::<TestIdx>::with_capacity(80);
         original.set(TestIdx(5)).unwrap();
         original.set(TestIdx(70)).unwrap();
 
@@ -1004,7 +1022,7 @@ mod tests {
         assert_eq!(cloned, original);
 
         let sliced = original.slice_range(64, 75).unwrap();
-        let mut sliced_eq = BitSet::<TestIdx>::new(11);
+        let mut sliced_eq = BitSet::<TestIdx>::with_capacity(11);
         sliced_eq.set(TestIdx(6)).unwrap();
 
         assert_eq!(sliced, sliced_eq);

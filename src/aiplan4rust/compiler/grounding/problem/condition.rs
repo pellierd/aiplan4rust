@@ -7,18 +7,28 @@ use std::fmt;
 ///
 /// * `positive`: fluents that must hold (`1`) in a state.
 /// * `negative`: fluents that must not hold (`0`) in a state.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Condition {
     positive: BitSet<FluentId>,
     negative: BitSet<FluentId>,
 }
-
 impl Condition {
-    /// Creates an empty condition with a fixed capacity of `len` bits.
-    pub fn new(len: usize) -> Self {
+    /// Creates an empty conjunctive condition with zero capacity for both
+    /// positive and negative [`FluentId`] bitsets.
+    #[inline]
+    pub fn new() -> Self {
         Self {
-            positive: BitSet::new(len),
-            negative: BitSet::new(len),
+            positive: BitSet::new(),
+            negative: BitSet::new(),
+        }
+    }
+
+    /// Creates an empty conjunctive condition with a fixed capacity of `len` bits
+    /// for both positive and negative [`FluentId`] bitsets.
+    pub fn with_capacity(len: usize) -> Self {
+        Self {
+            positive: BitSet::with_capacity(len),
+            negative: BitSet::with_capacity(len),
         }
     }
 

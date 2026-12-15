@@ -187,6 +187,22 @@ impl<'a> DatalogEngine<'a> {
             .find(|r| r.head().symbol() == sk_id)
             .ok_or_else(|| DatalogError::auxiliary_rule_not_found(sk_id))
     }
+
+    /// Builds a dense slice-ready list of action rules indexed by `ActionDefId`.
+    ///
+    /// # Arguments
+    /// * `action_count` - Number of lifted action definitions (`0..action_count`).
+    ///
+    /// # Errors
+    /// Returns [`DatalogError::ActionRuleNotFound`] if an action index has no matching rule.
+    pub fn get_rules_by_action_def(&self, action_count: usize) -> Result<Vec<&Rule>, DatalogError> {
+        let mut rules_by_def = Vec::with_capacity(action_count);
+        for action_idx in 0..action_count {
+            let rule = self.get_rule_for_action(ActionDefId::from(action_idx))?;
+            rules_by_def.push(rule);
+        }
+        Ok(rules_by_def)
+    }
 }
 
 #[cfg(test)]

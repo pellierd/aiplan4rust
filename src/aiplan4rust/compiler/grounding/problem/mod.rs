@@ -10,6 +10,7 @@ mod numeric_fluent;
 pub mod problem;
 pub mod registry;
 
+pub use action::Action;
 pub use condition::Condition;
 pub use conditional_effect::ConditionalEffect;
 pub use effect::Effect;

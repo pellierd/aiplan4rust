@@ -53,6 +53,12 @@ impl FluentRegistry {
         self.fluents.get(id.as_usize())
     }
 
+    /// Retourne le `FluentId` associé à un `Fluent` déjà enregistré, s'il existe.
+    #[inline]
+    pub fn get_fluent_id(&self, fluent: &Fluent) -> Option<FluentId> {
+        self.fluent_lookup.get(fluent).copied()
+    }
+
     /// Tente de résoudre un `FluentID` ou retourne une erreur `FluentRegistryError`.
     pub fn try_resolve_fluent(&self, id: FluentId) -> Result<&Fluent, FluentRegistryError> {
         self.resolve_fluent(id)

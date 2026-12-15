@@ -5,7 +5,7 @@ use std::fmt;
 
 /// Represents a conditional effect over grounded [`FluentId`]s:
 /// when `condition` holds in a state, `positive` fluents become `1` and `negative` fluents become `0`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct ConditionalEffect {
     condition: Condition,
     positive: BitSet<FluentId>,
@@ -13,12 +13,24 @@ pub struct ConditionalEffect {
 }
 
 impl ConditionalEffect {
-    /// Creates an empty conditional effect with a fixed capacity of `len` bits.
-    pub fn new(len: usize) -> Self {
+    /// Creates an empty conditional effect with zero capacity for its
+    /// [`Condition`] and [`BitSet`] fields and no heap allocation.
+    #[inline]
+    pub fn new() -> Self {
         Self {
-            condition: Condition::new(len),
-            positive: BitSet::new(len),
-            negative: BitSet::new(len),
+            condition: Condition::new(),
+            positive: BitSet::new(),
+            negative: BitSet::new(),
+        }
+    }
+
+    /// Creates an empty conditional effect with a fixed capacity of `len` bits
+    /// for its [`Condition`] and [`BitSet`] fields.
+    pub fn with_capacity(len: usize) -> Self {
+        Self {
+            condition: Condition::with_capacity(len),
+            positive: BitSet::with_capacity(len),
+            negative: BitSet::with_capacity(len),
         }
     }
 

@@ -12,9 +12,12 @@ pub struct Effect {
 }
 
 impl Effect {
-    /// Creates an empty effect collection.
+    /// Creates an empty effect collection without heap allocation.
+    #[inline]
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            conditionals: SmallVec::new(),
+        }
     }
 
     /// Creates an effect collection with preallocated inline or heap capacity.

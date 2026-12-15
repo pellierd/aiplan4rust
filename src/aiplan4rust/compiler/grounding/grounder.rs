@@ -52,6 +52,21 @@ impl Grounder {
     /// let mut grounder = Grounder::new();
     /// let grounded = grounder.ground(lifted_problem)?;
     /// ```
+    /// Performs grounding on a lifted problem, returning a `GroundingResult`
+    /// that contains the grounded problem and all collected diagnostics.
+    ///
+    /// # Arguments
+    /// * `lifted_problem` - The lifted planning problem to ground.
+    ///
+    /// # Returns
+    /// * `Ok(GroundingResult)` on success.
+    /// * `Err(GroundingError)` if grounding fails.
+    ///
+    /// # Example
+    /// ```
+    /// let mut grounder = Grounder::new();
+    /// let grounded = grounder.ground(lifted_problem)?;
+    /// ```
     pub fn ground(
         &mut self,
         mut lifted_problem: LiftedProblem,
@@ -69,9 +84,6 @@ impl Grounder {
             lifted_problem.object_defs().as_slice(),
         )?;
 
-        //println!("{}", lifted_problem);
-        //println!("{}", registry);
-
         let init = Expr::new(lifted_problem.init(), lifted_problem.store());
         let evaluator = InertiaEvaluator::build(
             lifted_problem.predicate_defs(),
@@ -83,159 +95,48 @@ impl Grounder {
             config::DEFAULT_MAX_PROJECTION,
         )?;
 
-        //print!("{}", lifted_problem.domain_view().to_syntax_string());
-        //print!("{}", lifted_problem.problem_view().to_syntax_string());
-        //println!("{}", lifted_problem);
         // 5. QUANTIFIER EXPANSION : On déploie les forall/exists.
         // Il doit arriver APRES le flattening des types pour que le forall
         // sache exactement sur quels objets itérer.
         qnf::problem::expand_with(&mut lifted_problem, &registry, Some(&evaluator))?;
 
-        //print!("{}", lifted_problem.domain_view().to_syntax_string());
-        //print!("{}", lifted_problem.problem_view().to_syntax_string());
-        //println!("{}", lifted_problem);
-
         // 6. PNF
         let negated_atoms = pnf::problem::to_pnf(&mut lifted_problem)?;
+        let action_len = lifted_problem.action_defs().len();
 
-        // 7. reachbillity
+        // 7.REACHABILITY(DATALOG) & TRANSLATION
         /*let mut datalog =
-            DatalogEngine::new(&lifted_problem, &registry, &table, &negated_predicates);
-        datalog.load_problem()?;
+            DatalogEngine::encode(&mut lifted_problem, &registry, &table, &negated_atoms)?;
+        datalog.run();
 
-        datalog.run();*/
-
-        // Calcul de l'atteignabilité
-        /*let actions = datalog.get_reachable_actions();
-        let fluents = datalog.get_reachable_fluents();
-        let types = datalog.get_type_extensions();
-
-        let registry = lifted_problem.action_symbols();
-
-        // APPEL DU DIAGNOSTIC ICI
-        println!(
-            "--- DIAGNOSTIC DES ACTIONS ---{}",
-            datalog.get_reachable_actions().len()
-        );
-        // 1. On récupère les définitions
-        let action_defs = lifted_problem.action_defs();
-
-        // 2. On FORCE la récupération d'un registre FRAIS
-        // (Cela devrait normalement reconstruire la table de correspondance)
-        let registry = lifted_problem.action_symbols();
-
-        ///println!("Vérification Registry: taille = {}", registry.len());
-        for action_tuple in datalog.get_reachable_actions() {
-            let action_label = action::render(&action_tuple, &lifted_problem);
-            println!("Action: {}", action_label);
-
-            let action_sk_id = datalog.action_id_to_skeleton(action_tuple.symbol());
-
-            // 1. On récupère maintenant des couples (Atom, Cause)
-            let effects_with_causes = datalog.get_effects_for_action(action_sk_id);
-
-            /*for (effect, cause) in effects_with_causes {
-                let prefix = if effect.is_negated() { "[-] " } else { "[+] " };
-                let type_label = if let Cause::Pivot(_) = cause {
-                    "[COND] "
-                } else {
-                    ""
-                };
-                let sk_id = effect.skeleton_id();
-                let raw_id = sk_id.as_usize();
-
-                // --- LOGIQUE DE DÉCODAGE ULTRA-SÉCURISÉE ---
-                let (name, is_aux) = if datalog.is_negated_fluent(sk_id) {
-                    let pos_id = datalog.pos_id_from_negated(sk_id);
-                    let pos_raw = pos_id.as_usize();
-                    if pos_raw < lifted_problem.predicate_defs().len() {
-                        (
-                            format!("not_{}", lifted_problem.predicate_defs()[pos_raw].symbol()),
-                            false,
-                        )
-                    } else {
-                        (format!("not_UNKNOWN_{}", pos_raw), false)
-                    }
-                } else if datalog.is_fluent(sk_id) {
-                    if raw_id < lifted_problem.predicate_defs().len() {
-                        (
-                            lifted_problem.predicate_defs()[raw_id].symbol().to_string(),
-                            false,
-                        )
-                    } else {
-                        (format!("FLUENT_OUT_OF_BOUNDS_{}", raw_id), false)
-                    }
-                } else if datalog.is_auxiliary(sk_id) {
-                    (format!("AUX_Piv_{}", raw_id), true)
-                } else {
-                    (format!("ID_{}", raw_id), false)
-                };
-
-                // --- ARGUMENTS AVEC FALLBACK ---
-                let args: Vec<String> = effect
-                    .terms()
-                    .iter()
-                    .map(|t| match t {
-                        Term::Constant(c) => format!("{:?}", c),
-                        Term::Variable(v) => action_tuple
-                            .args()
-                            .get(v.as_usize())
-                            .map(|obj| format!("{:?}", obj))
-                            .unwrap_or_else(|| format!("var_{}", v.as_usize())),
-                    })
-                    .collect();
-
-                println!(
-                    "  {}{}{} {}({}) [ID:{}]",
-                    prefix,
-                    type_label,
-                    if effect.is_negated() { "Del" } else { "Add" },
-                    name,
-                    args.join(", "),
-                    raw_id
-                );
-            }
-            println!("---");*/
-        }
-
-        println!("\n--- DIAGNOSTIC DES AUXILIAIRES (Pivots Logiques) ---");
-        let auxiliaries = datalog.get_reachable_auxiliaries();
-        for aux_tuple in auxiliaries {
-            // Utilisation de ta nouvelle fonction
-            let label = auxiliary::render(&aux_tuple, &lifted_problem);
-            println!("  {}", label);
-        }
-
-        println!("--- DIAGNOSTIC DES FLUENTS ACCESSIBLES ---");
         let reachable_fluents = datalog.get_reachable_fluents();
-        println!(
-            "Nombre total de faits accessibles (Datalog) : {}",
-            reachable_fluents.len()
-        );
+        let reachable_actions = datalog.get_reachable_actions();
 
-        let mut fluent_count = 0;
+        // TODO: remplace par la table/tranche des règles Datalog indexées par `ActionDefId`
+        // exposée par ton moteur / encodage Datalog.
+        let rules_by_def: Vec<&Rule> = datalog.get_rules_by_action_def(action_len)?;
 
-        for fluent in reachable_fluents {
-            // Si c'est un fluent, on l'affiche et on le compte pour le futur BitVector
-            if evaluator.is_fluent(fluent.symbol()) {
-                fluent_count += 1;
-                let fluent_label = fluent::render(&fluent, &lifted_problem);
-                println!(
-                    "[DYNAMIC] Fluent ID {}: {}",
-                    fluent.symbol().as_usize(),
-                    fluent_label
-                );
-            } else {
-                // Optionnel : log pour vérifier ce qui est éliminé (Inerties ou IDs 10/13)
-                // println!("[STATIC] Fact ignored (Inertia/Synthetic): {:?}", fluent.symbol());
-            }
-        }
+        let mut fluent_lookup: rustc_hash::FxHashMap<TupleRef<'_, AtomSkeletonId>, _> =
+            rustc_hash::FxHashMap::default();
 
-        println!(
-            "Nombre final de fluents indexés (BitVector size) : {}",
-            fluent_count
-        );*/
+        let fluents = translator::translate_fluents(
+            reachable_fluents.as_slice(),
+            lifted_problem.predicate_defs(),
+            &mut fluent_lookup,
+        )?;
 
+        let actions = translator::translate_actions(
+            reachable_actions.as_slice(),
+            &rules_by_def,
+            &fluent_lookup,
+        )?;
+
+        println!("--- ACTIONS EXTRAITES ({}) ---", actions.len());
+        for (idx, action) in actions.iter().enumerate() {
+            println!("[{idx}] {:?}", action);
+        }*/
+
+        // selon son API réelle (constructeur ou setters dédiés).
         let problem = Problem::from(lifted_problem);
 
         Ok(GroundingResult::success(

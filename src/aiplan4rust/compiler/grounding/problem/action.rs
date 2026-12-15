@@ -19,43 +19,101 @@ pub enum ActionBody {
     },
 }
 
+impl Default for ActionBody {
+    #[inline]
+    fn default() -> Self {
+        Self::Snap {
+            precondition: Condition::default(),
+            effect: Effect::default(),
+        }
+    }
+}
+
 /// Represents a grounded PDDL action (snap or durative) with a signature and body.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct Action {
     signature: NamedArgumentList<ActionSymbolId>,
     body: ActionBody,
 }
 
 impl Action {
-    /// Creates a new instantaneous grounded action.
+    /// Creates an empty instantaneous grounded action.
+    pub fn empty_snap(
+        name: ActionSymbolId,
+        parameters: impl IntoIterator<Item = ObjectId>,
+    ) -> Self {
+        Self::new_snap(name, parameters, Condition::new(), Effect::new())
+    }
+
+    /// Creates an instantaneous grounded action with precondition and effect.
     pub fn new_snap(
         name: ActionSymbolId,
         parameters: impl IntoIterator<Item = ObjectId>,
-        len: usize,
+        precondition: Condition,
+        effect: Effect,
     ) -> Self {
         Self {
             signature: NamedArgumentList::new(name, parameters),
             body: ActionBody::Snap {
-                precondition: Condition::new(len),
-                effect: Effect::new(),
+                precondition,
+                effect,
             },
         }
     }
 
-    /// Creates a new durative grounded action.
+    /// Creates an empty durative grounded action.
+    pub fn empty_durative(
+        name: ActionSymbolId,
+        parameters: impl IntoIterator<Item = ObjectId>,
+    ) -> Self {
+        Self::new_durative(
+            name,
+            parameters,
+            Condition::new(),
+            Condition::new(),
+            Effect::new(),
+        )
+    }
+
+    /// Creates a durative grounded action with duration, condition, and effect.
     pub fn new_durative(
         name: ActionSymbolId,
         parameters: impl IntoIterator<Item = ObjectId>,
-        len: usize,
+        duration: Condition,
+        condition: Condition,
+        effect: Effect,
     ) -> Self {
         Self {
             signature: NamedArgumentList::new(name, parameters),
             body: ActionBody::Durative {
-                duration: Condition::new(len),
-                condition: Condition::new(len),
-                effect: Effect::new(),
+                duration,
+                condition,
+                effect,
             },
         }
+    }
+
+    /// Sets the precondition (for `Snap`) or condition (for `Durative`) and returns `self`.
+    #[inline]
+    pub fn with_precondition(mut self, condition: Condition) -> Self {
+        self.set_precondition(condition);
+        self
+    }
+
+    /// Sets the duration constraint if durative and returns `self`.
+    #[inline]
+    pub fn with_duration(mut self, duration: Condition) -> Self {
+        if let Some(d) = self.duration_mut() {
+            *d = duration;
+        }
+        self
+    }
+
+    /// Sets the action's effects and returns `self`.
+    #[inline]
+    pub fn with_effect(mut self, effect: Effect) -> Self {
+        self.set_effect(effect);
+        self
     }
 
     /// Returns a reference to the action's signature.
