@@ -24,7 +24,7 @@ use crate::aiplan4rust::compiler::grounding::analysis::reachability::datalog::co
 use crate::aiplan4rust::compiler::grounding::analysis::reachability::datalog::core::term::Term;
 use crate::aiplan4rust::compiler::lir::expr::error::StorerError;
 use crate::aiplan4rust::compiler::lir::expr::{ExprId, ExprKind, ExprStore};
-use crate::aiplan4rust::support::lang::{CompareOp, VariableId};
+use crate::aiplan4rust::support::lang::CompareOp;
 use crate::analysis::reachability::datalog::context::DatalogContext;
 use crate::analysis::reachability::datalog::core::rule::RuleBody;
 use crate::analysis::reachability::datalog::encoder::{aliasing, predicate};
@@ -433,8 +433,8 @@ pub fn encode_condition(
                         }
                     }
                     None => {
-                        let v = VariableId::from(0);
-                        Some(Atom::equality(Term::Variable(v), Term::Variable(v)))
+                        None //let v = VariableId::from(0);
+                             //Some(Atom::equality(Term::Variable(v), Term::Variable(v)))
                     }
                 },
 
@@ -444,55 +444,48 @@ pub fn encode_condition(
                     let child_results: Vec<Option<Atom>> =
                         results_stack.drain(start_idx..).collect();
 
-                    if child_results.iter().any(|r| r.is_none()) {
-                        None
-                    } else {
-                        let mut atoms: Vec<Atom> = Vec::new();
-                        for a in child_results.into_iter().flatten() {
-                            if a.is_equality() {
-                                let terms = a.arguments();
-                                if a.is_negated() {
-                                    if terms[0] == terms[1] {
-                                        return Ok(None);
-                                    }
-                                    atoms.push(a);
-                                } else {
-                                    if terms[0] != terms[1] {
-                                        atoms.push(a);
-                                    }
+                    let mut atoms: Vec<Atom> = Vec::new();
+                    let mut impossible_branch = false;
+
+                    for a in child_results.into_iter().flatten() {
+                        if a.is_equality() {
+                            let terms = a.arguments();
+                            if a.is_negated() {
+                                if terms[0] == terms[1] {
+                                    impossible_branch = true;
+                                    break;
                                 }
-                            } else {
+                                atoms.push(a);
+                            } else if terms[0] != terms[1] {
                                 atoms.push(a);
                             }
-                        }
-
-                        if atoms.is_empty() {
-                            Some(Atom::equality(
-                                Term::Variable(VariableId::from(0)),
-                                Term::Variable(VariableId::from(0)),
-                            ))
-                        } else if atoms.len() == 1 {
-                            Some(atoms[0].clone())
                         } else {
-                            atoms.sort_by_key(|a| a.symbol());
-                            if let Some(existing_head) = state.cache.get(&atoms) {
-                                Some(existing_head.clone())
-                            } else {
-                                // Allocate auxiliary predicate with unified fields for complex conjunctions.
-                                let (head, secured_body) = predicate::allocate_auxiliary_predicate(
-                                    &atoms,
-                                    ctx.param_list_id,
-                                    state.next_aux_id,
-                                    state.aux_defs,
-                                    ctx.type_to_skeleton,
-                                    state.current_aliases,
-                                    store,
-                                )?;
+                            atoms.push(a);
+                        }
+                    }
 
-                                state.rules.push(Rule::new(head.clone(), secured_body));
-                                state.cache.insert(atoms, head.clone());
-                                Some(head)
-                            }
+                    if impossible_branch || atoms.is_empty() {
+                        None
+                    } else if atoms.len() == 1 {
+                        Some(atoms[0].clone())
+                    } else {
+                        atoms.sort_by_key(|a| a.symbol());
+                        if let Some(existing_head) = state.cache.get(&atoms) {
+                            Some(existing_head.clone())
+                        } else {
+                            let (head, secured_body) = predicate::allocate_auxiliary_predicate(
+                                &atoms,
+                                ctx.param_list_id,
+                                state.next_aux_id,
+                                state.aux_defs,
+                                ctx.type_to_skeleton,
+                                state.current_aliases,
+                                store,
+                            )?;
+
+                            state.rules.push(Rule::new(head.clone(), secured_body));
+                            state.cache.insert(atoms, head.clone());
+                            Some(head)
                         }
                     }
                 }
@@ -579,7 +572,7 @@ pub fn encode_condition(
 
                         let terms = atom.arguments();
                         if terms[0] == terms[1] {
-                            Some(atom)
+                            None //Some(atom)
                         } else if let (Term::Constant(_), Term::Constant(_)) =
                             (&terms[0], &terms[1])
                         {
